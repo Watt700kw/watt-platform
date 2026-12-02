@@ -1,0 +1,42 @@
+{
+  "compilerOptions": {
+    /* WATT runs TypeScript directly on Node 22's type stripping. There is no build
+       step and no bundler, so every construct must erase to nothing at runtime.
+       `erasableSyntaxOnly` is what enforces that: no enums, no namespaces, no
+       parameter properties, no `declare` fields. Use `const` objects and union
+       types instead of enums. See spec/data-model.md §1. */
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "moduleDetection": "force",
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+
+    /* Strictness is not negotiable. The ledger is the reason. */
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "exactOptionalPropertyTypes": true,
+    "useUnknownInCatchVariables": true,
+    "forceConsistentCasingInFileNames": true,
+
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "#harness/*": ["test/harness/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "host-agent/**/*.ts"],
+  "exclude": ["node_modules", "contracts/**", "site/**", "web/**", "dist", "build"]
+}

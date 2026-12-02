@@ -1,0 +1,37 @@
+# The WATT host agent (docs/host-agent.md).
+#
+# Install as /etc/systemd/system/watt-agent.service, then:
+#   systemctl daemon-reload && systemctl enable --now watt-agent
+# Its journal: journalctl -u watt-agent -f
+#
+# It runs as root because it drives the container engine and the firewall, and the engine's
+# socket is root-equivalent anyway: there is no privilege separation to pretend to.
+
+[Unit]
+Description=WATT host agent
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node /opt/watt-agent/src/main.ts run
+Restart=always
+RestartSec=5
+User=root
+# The engine CLI's client state, kept out of /root, which ProtectHome hides.
+Environment=DOCKER_CONFIG=/var/lib/watt-agent/engine
+NoNewPrivileges=yes
+# Not "strict": that would make /run read-only, where the engine's socket and the
+# firewall's lock live. /etc is read-only to the agent either way, so it cannot rewrite
+# its own configuration.
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+StateDirectory=watt-agent
+StateDirectoryMode=0700
+# A stop of the agent stops no container: a rental outlives a restart of the agent.
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

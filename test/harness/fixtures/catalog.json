@@ -1,0 +1,615 @@
+{
+  "_placeholder": {
+    "is_placeholder": true,
+    "reason": [
+      "THIS FILE IS A FIXTURE, NOT A PRICE LIST. Do not ship it.",
+      "",
+      "Every provider cost here is invented for the tests: a round fraction of the rate",
+      "above it, different for each class so that choosing the cheapest offer has something",
+      "to decide. The providers are harness providers, not vendors, and the counts of",
+      "machines available are made up.",
+      "",
+      "The guard measures the data, not this flag. Clearing this block changes nothing."
+    ],
+    "blocking_decision": "Measured costs. A deployment's catalog is written to its own database, not read from this file.",
+    "what_to_do": [
+      "Nothing, in this repository: a deployment sets its catalog and costs in its own database."
+    ],
+    "uniform_markup_basis_points": 4300
+  },
+  "_comment": [
+    "Seed data for development and tests.",
+    "Every rate here is an integer number of micro-credits.",
+    "Provider costs are invented. See _placeholder."
+  ],
+  "providers": [
+    {
+      "slug": "fake",
+      "display_name": "Harness provider",
+      "kind": "compute",
+      "enabled": true,
+      "priority": 100,
+      "settlement": "fiat_invoice"
+    },
+    {
+      "slug": "fake-secondary",
+      "display_name": "Harness provider (second)",
+      "kind": "compute",
+      "enabled": true,
+      "priority": 200,
+      "settlement": "fiat_invoice"
+    },
+    {
+      "slug": "fake-models",
+      "display_name": "Harness model provider",
+      "kind": "model",
+      "enabled": true,
+      "priority": 100,
+      "settlement": "prepaid"
+    }
+  ],
+  "machine_classes": [
+    {
+      "slug": "rtx3060-12",
+      "display_name": "rtx 3060",
+      "memory_gb": 12,
+      "vcpus": 6,
+      "ram_gb": 24,
+      "disk_gb": 50,
+      "rate_uc_per_hour": 96000,
+      "provider_cost_uc_per_hour": 69120,
+      "rate_uc_per_second_display": "0.0000266",
+      "state": "listed",
+      "sort_order": 0
+    },
+    {
+      "slug": "rtx3090-24",
+      "display_name": "rtx 3090",
+      "memory_gb": 24,
+      "vcpus": 4,
+      "ram_gb": 24,
+      "disk_gb": 50,
+      "rate_uc_per_hour": 315000,
+      "provider_cost_uc_per_hour": 220500,
+      "rate_uc_per_second_display": "0.0000875",
+      "state": "listed",
+      "sort_order": 5
+    },
+    {
+      "slug": "rtx4090-24",
+      "display_name": "rtx 4090",
+      "memory_gb": 24,
+      "vcpus": 8,
+      "ram_gb": 48,
+      "disk_gb": 50,
+      "rate_uc_per_hour": 560000,
+      "provider_cost_uc_per_hour": 347200,
+      "rate_uc_per_second_display": "0.0001555",
+      "state": "listed",
+      "sort_order": 10
+    },
+    {
+      "slug": "a6000-48",
+      "display_name": "a6000",
+      "memory_gb": 48,
+      "vcpus": 12,
+      "ram_gb": 96,
+      "disk_gb": 50,
+      "rate_uc_per_hour": 370000,
+      "provider_cost_uc_per_hour": 273800,
+      "rate_uc_per_second_display": "0.0001027",
+      "state": "listed",
+      "sort_order": 20
+    },
+    {
+      "slug": "l40s-48",
+      "display_name": "l40s",
+      "memory_gb": 48,
+      "vcpus": 16,
+      "ram_gb": 128,
+      "disk_gb": 50,
+      "rate_uc_per_hour": 690000,
+      "provider_cost_uc_per_hour": 524400,
+      "rate_uc_per_second_display": "0.0001916",
+      "state": "listed",
+      "sort_order": 30
+    },
+    {
+      "slug": "a100-80",
+      "display_name": "a100",
+      "memory_gb": 80,
+      "vcpus": 24,
+      "ram_gb": 192,
+      "disk_gb": 50,
+      "rate_uc_per_hour": 1130000,
+      "provider_cost_uc_per_hour": 881400,
+      "rate_uc_per_second_display": "0.0003138",
+      "state": "listed",
+      "sort_order": 40
+    },
+    {
+      "slug": "h100-80",
+      "display_name": "h100",
+      "memory_gb": 80,
+      "vcpus": 32,
+      "ram_gb": 256,
+      "disk_gb": 50,
+      "rate_uc_per_hour": 1820000,
+      "provider_cost_uc_per_hour": 1456000,
+      "rate_uc_per_second_display": "0.0005055",
+      "state": "listed",
+      "sort_order": 50
+    },
+    {
+      "slug": "h200-141",
+      "display_name": "h200",
+      "memory_gb": 141,
+      "vcpus": 16,
+      "ram_gb": 128,
+      "disk_gb": 50,
+      "rate_uc_per_hour": 3650000,
+      "provider_cost_uc_per_hour": 2993000,
+      "rate_uc_per_second_display": "0.0010138",
+      "state": "listed",
+      "sort_order": 60
+    }
+  ],
+  "machine_offers": [
+    {
+      "provider_slug": "fake",
+      "machine_class_slug": "rtx3060-12",
+      "provider_sku": "fake-rtx3060-12",
+      "region": "test-1",
+      "available": true,
+      "available_count": 4,
+      "provider_cost_uc_per_hour": 69120
+    },
+    {
+      "provider_slug": "fake",
+      "machine_class_slug": "rtx4090-24",
+      "provider_sku": "fake-rtx4090-24",
+      "region": "test-1",
+      "available": true,
+      "available_count": 4,
+      "provider_cost_uc_per_hour": 347200
+    },
+    {
+      "provider_slug": "fake",
+      "machine_class_slug": "a6000-48",
+      "provider_sku": "fake-a6000-48",
+      "region": "test-1",
+      "available": true,
+      "available_count": 4,
+      "provider_cost_uc_per_hour": 273800
+    },
+    {
+      "provider_slug": "fake",
+      "machine_class_slug": "l40s-48",
+      "provider_sku": "fake-l40s-48",
+      "region": "test-1",
+      "available": true,
+      "available_count": 4,
+      "provider_cost_uc_per_hour": 524400
+    },
+    {
+      "provider_slug": "fake",
+      "machine_class_slug": "a100-80",
+      "provider_sku": "fake-a100-80",
+      "region": "test-1",
+      "available": true,
+      "available_count": 4,
+      "provider_cost_uc_per_hour": 881400
+    },
+    {
+      "provider_slug": "fake",
+      "machine_class_slug": "h100-80",
+      "provider_sku": "fake-h100-80",
+      "region": "test-1",
+      "available": true,
+      "available_count": 4,
+      "provider_cost_uc_per_hour": 1456000
+    },
+    {
+      "provider_slug": "fake",
+      "machine_class_slug": "rtx3090-24",
+      "provider_sku": "fake-rtx3090-24",
+      "region": "test-1",
+      "available": true,
+      "available_count": 4,
+      "provider_cost_uc_per_hour": 220500
+    },
+    {
+      "provider_slug": "fake",
+      "machine_class_slug": "h200-141",
+      "provider_sku": "fake-h200-141",
+      "region": "test-1",
+      "available": true,
+      "available_count": 4,
+      "provider_cost_uc_per_hour": 2993000
+    },
+    {
+      "provider_slug": "fake-secondary",
+      "machine_class_slug": "rtx3060-12",
+      "provider_sku": "second-rtx3060-12",
+      "region": "test-2",
+      "available": true,
+      "available_count": 1,
+      "provider_cost_uc_per_hour": 77414
+    },
+    {
+      "provider_slug": "fake-secondary",
+      "machine_class_slug": "rtx4090-24",
+      "provider_sku": "second-rtx4090-24",
+      "region": "test-2",
+      "available": true,
+      "available_count": 1,
+      "provider_cost_uc_per_hour": 388864
+    },
+    {
+      "provider_slug": "fake-secondary",
+      "machine_class_slug": "a6000-48",
+      "provider_sku": "second-a6000-48",
+      "region": "test-2",
+      "available": true,
+      "available_count": 1,
+      "provider_cost_uc_per_hour": 306656
+    },
+    {
+      "provider_slug": "fake-secondary",
+      "machine_class_slug": "l40s-48",
+      "provider_sku": "second-l40s-48",
+      "region": "test-2",
+      "available": true,
+      "available_count": 1,
+      "provider_cost_uc_per_hour": 587328
+    },
+    {
+      "provider_slug": "fake-secondary",
+      "machine_class_slug": "a100-80",
+      "provider_sku": "second-a100-80",
+      "region": "test-2",
+      "available": true,
+      "available_count": 1,
+      "provider_cost_uc_per_hour": 987168
+    },
+    {
+      "provider_slug": "fake-secondary",
+      "machine_class_slug": "h100-80",
+      "provider_sku": "second-h100-80",
+      "region": "test-2",
+      "available": true,
+      "available_count": 1,
+      "provider_cost_uc_per_hour": 1630720
+    },
+    {
+      "provider_slug": "fake-secondary",
+      "machine_class_slug": "rtx3090-24",
+      "provider_sku": "second-rtx3090-24",
+      "region": "test-2",
+      "available": true,
+      "available_count": 1,
+      "provider_cost_uc_per_hour": 246960
+    },
+    {
+      "provider_slug": "fake-secondary",
+      "machine_class_slug": "h200-141",
+      "provider_sku": "second-h200-141",
+      "region": "test-2",
+      "available": true,
+      "available_count": 1,
+      "provider_cost_uc_per_hour": 3352160
+    }
+  ],
+  "models": [
+    {
+      "slug": "picture-square",
+      "display_name": "picture · square",
+      "kind": "image",
+      "what_you_get": "one image, 1024 x 1024",
+      "unit": "image",
+      "price_uc_per_unit": 3000,
+      "provider_cost_uc_per_unit": 2097,
+      "provider_slug": "fake-models",
+      "provider_model_ref": "fake/image-v1",
+      "max_prompt_chars": 2000,
+      "min_unit_count": 1,
+      "max_unit_count": 4,
+      "output_content_type": "image/png",
+      "state": "listed",
+      "sort_order": 10,
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      }
+    },
+    {
+      "slug": "picture-wide",
+      "display_name": "picture · wide",
+      "kind": "image",
+      "what_you_get": "one image, 1344 x 768",
+      "unit": "image",
+      "price_uc_per_unit": 3000,
+      "provider_cost_uc_per_unit": 2097,
+      "provider_slug": "fake-models",
+      "provider_model_ref": "fake/image-v1",
+      "max_prompt_chars": 2000,
+      "min_unit_count": 1,
+      "max_unit_count": 4,
+      "output_content_type": "image/png",
+      "state": "listed",
+      "sort_order": 20,
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      }
+    },
+    {
+      "slug": "picture-tall",
+      "display_name": "picture · tall",
+      "kind": "image",
+      "what_you_get": "one image, 768 x 1344",
+      "unit": "image",
+      "price_uc_per_unit": 3000,
+      "provider_cost_uc_per_unit": 2097,
+      "provider_slug": "fake-models",
+      "provider_model_ref": "fake/image-v1",
+      "max_prompt_chars": 2000,
+      "min_unit_count": 1,
+      "max_unit_count": 4,
+      "output_content_type": "image/png",
+      "state": "listed",
+      "sort_order": 30,
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      }
+    },
+    {
+      "slug": "clip-5s",
+      "display_name": "clip",
+      "kind": "clip",
+      "what_you_get": "one clip, five seconds",
+      "unit": "five_seconds",
+      "price_uc_per_unit": 40000,
+      "provider_cost_uc_per_unit": 27972,
+      "provider_slug": "fake-models",
+      "provider_model_ref": "fake/clip-v1",
+      "max_prompt_chars": 1000,
+      "min_unit_count": 1,
+      "max_unit_count": 6,
+      "output_content_type": "video/mp4",
+      "state": "listed",
+      "sort_order": 40,
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "slug": "voice-100w",
+      "display_name": "voice",
+      "kind": "voice",
+      "what_you_get": "one recording, per hundred words",
+      "unit": "hundred_words",
+      "price_uc_per_unit": 2200,
+      "provider_cost_uc_per_unit": 1538,
+      "provider_slug": "fake-models",
+      "provider_model_ref": "fake/voice-v1",
+      "max_prompt_chars": 8000,
+      "min_unit_count": 1,
+      "max_unit_count": 20,
+      "output_content_type": "audio/mpeg",
+      "state": "listed",
+      "sort_order": 50,
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "voice": {
+            "type": "string",
+            "enum": [
+              "low",
+              "mid",
+              "high"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "published_examples": {
+    "_comment": [
+      "Figures that appear verbatim on the landing page. A test asserts",
+      "each one against the arithmetic in spec/ledger.md §3.1, so the site and the",
+      "meter cannot drift apart without CI noticing."
+    ],
+    "_scope": [
+      "THREE KINDS OF FIGURE, AND ONLY THREE.",
+      "",
+      "A PRICE is true today and comes from machine_classes or models, or is a term of the",
+      "product fixed in the spec (minimum_topup_uc, spec/ledger.md §2). The page may render",
+      "it, and check-site.ts asserts it matches.",
+      "",
+      "A SPECIMEN is an illustration of a product artifact. Every key is prefixed",
+      "`specimen_`, every block leads with NOT A RECORD., and every money figure it shows is",
+      "declared twice: as micro-credits and as the exact string the page prints, which",
+      "check-site.ts recomputes with formatUc. A hand-typed display cannot drift from its",
+      "own amount.",
+      "",
+      "A TARGET is a price we intend and do not yet charge. A machine table where every",
+      "row says 'Coming soon' under a heading that reads 'Target prices until the first",
+      "machine runs' is neither a price (it is not true today) nor a specimen (it",
+      "illustrates no artifact). It is a stated intention. Keys are prefixed `target_`,",
+      "each declares `target_uc` and `target_displayed_as`, and the same anti-drift rule",
+      "applies: the display must recompute from the amount.",
+      "",
+      "A TARGET IS NOT A COMMITMENT AND MUST NOT RENDER AS ONE. The page may show it only",
+      "beside an explicit not-yet marker — today, 'Coming soon' in every row. Three of the",
+      "six targets are below what the provider charges us for the same card, which is why",
+      "guard-placeholder.ts still refuses a release: a target you cannot afford is a",
+      "decision, and it belongs to the owner, not to a page author.",
+      "",
+      "There is no fourth kind, and check-site.ts §6 enforces it from the PAGE side: every",
+      "money figure in the rendered text must be a price, a declared specimen, a declared",
+      "target, or zero. Zero is allowed because zero is not a claim that anything happened."
+    ],
+    "cheapest_machine_uc_per_hour": 96000,
+    "one_picture_uc": 3000,
+    "minimum_topup_uc": 5000000,
+    "specimen_receipt": {
+      "_not_a_record": [
+        "NOT A RECORD. Nothing here happened. This is a specimen of what a receipt looks",
+        "like, for rendering a page or an interface. It is not a record of a charge.",
+        "",
+        "The rule: an illustrative specimen of a",
+        "product artifact is fine; a fabricated record presented as something that happened",
+        "is not. A specimen receipt may show a truncated hash AS TYPOGRAPHY. It may not",
+        "link, and it may not carry a tick implying a verification that never ran.",
+        "",
+        "The specimens below exist so that a page rendering this fixture has declared",
+        "artifacts to show and does not need to invent timestamps, receipt ids or",
+        "transaction hashes.",
+        "",
+        "Every key is prefixed `specimen_`, and scripts/guard-placeholder.ts fails if a",
+        "full-length hash appears anywhere in this file outside such a key."
+      ],
+      "specimen_display_number": "#0a41f7",
+      "specimen_machine": "rtx 4090 · 24 gb",
+      "specimen_started_at": "14:02:11 utc",
+      "specimen_stopped_at": "14:02:20 utc",
+      "specimen_metered": "9 seconds",
+      "specimen_charged": "$0.0014",
+      "specimen_sealed_hour": "hour 2026-11-27t14",
+      "specimen_proof_truncated": "rh · 0x4f…c1",
+      "specimen_proof_note": "Truncated on purpose. A specimen must not carry a resolvable link, because a link that does not resolve is worse than no link on a page arguing that proof resolves.",
+      "specimen_machine_class_slug": "rtx4090-24",
+      "specimen_metered_seconds": 9,
+      "specimen_rate_uc_per_hour": 560000,
+      "specimen_charged_uc": 1400
+    },
+    "specimen_meter_row": {
+      "_not_a_record": [
+        "NOT A RECORD. One line, as an illustration of what the public meter prints.",
+        "The page captions it. An uncaptioned table of five of these asserted that five",
+        "charges happened at 14:02 today; the same single row, captioned, asserts nothing.",
+        "The boundary was never one row versus five — it is whether the frame says example."
+      ],
+      "specimen_what": "rtx 4090 · 9s",
+      "specimen_machine_class_slug": "rtx4090-24",
+      "specimen_metered_seconds": 9,
+      "specimen_charged_uc": 1400,
+      "specimen_displayed_as": "$0.0014"
+    },
+    "specimen_meter_seal": {
+      "_not_a_record": [
+        "NOT A RECORD. A truncated root, as typography for the public meter's SEAL column.",
+        "Not a seal that exists; there is nothing to look up."
+      ],
+      "specimen_seal_truncated": "0x4f…c1"
+    },
+    "specimen_buybacks": {
+      "_not_a_record": [
+        "NOT A RECORD. Deliberately empty, and it must stay empty until the token is live.",
+        "",
+        "A buyback row is a financial record carrying a link to the transaction that proves",
+        "it. There is no honest specimen of one: a row with a truncated hash still asserts",
+        "that a purchase happened, and the page's claim is specifically that you can check",
+        "it.",
+        "",
+        "Until the token is live, the only correct rendering is to say it is not live yet.",
+        "GET /v1/public/books/buybacks returns an empty list for the same reason."
+      ],
+      "rows": []
+    },
+    "specimen_topup": {
+      "_not_a_record": [
+        "NOT A RECORD. Nobody put in twenty dollars. This is the figure the page uses to",
+        "illustrate one answer: a top-up is dollars, not points, so what you put in is what",
+        "you have to spend.",
+        "",
+        "That is the whole claim, and it is checkable: specimen_credited_uc must equal",
+        "specimen_amount_uc, because one credit is one US dollar (spec/ledger.md §1). An",
+        "illustration that credited less than it took would be illustrating a different",
+        "product."
+      ],
+      "specimen_amount": "$20",
+      "specimen_amount_uc": 20000000,
+      "specimen_credited": "$20",
+      "specimen_credited_uc": 20000000
+    },
+    "specimen_agent_budget": {
+      "_not_a_record": [
+        "NOT A RECORD. No agent spent this. These are the figures in the terminal transcript",
+        "on the page: a daily budget, and how much of it one day's work had used.",
+        "",
+        "specimen_spent_today_uc is an exact multiple of one_picture_uc — 494 wide pictures",
+        "— so the figure illustrates work the price list can actually produce, and it is",
+        "below the budget it is spent against. A transcript showing a day's spend that no",
+        "number of real outputs adds up to is a fabrication with extra steps."
+      ],
+      "specimen_budget_per_day": "$5.00",
+      "specimen_budget_per_day_uc": 5000000,
+      "specimen_budget_shown_as": "$5.0000",
+      "specimen_spent_today": "$1.4820",
+      "specimen_spent_today_uc": 1482000,
+      "specimen_spent_today_is_n_pictures": 494
+    },
+    "specimen_reservation": {
+      "_not_a_record": [
+        "NOT A RECORD. No hours were reserved and no rate was locked. This is the slip that",
+        "illustrates a reservation: hours bought ahead at a rate below the going rate.",
+        "",
+        "specimen_going_rate_uc_per_hour must equal the named class's rate in",
+        "machine_classes, so the slip cannot quote a going rate we do not charge, and the",
+        "locked rate must be below it — a reservation that locked a WORSE rate than the one",
+        "anybody can get today would be illustrating a product nobody would buy."
+      ],
+      "specimen_machine_class_slug": "rtx4090-24",
+      "specimen_machine": "24 gb class",
+      "specimen_hours": 500,
+      "specimen_rate_locked": "$0.350",
+      "specimen_locked_uc_per_hour": 350000,
+      "specimen_going_rate": "$0.560",
+      "specimen_going_rate_uc_per_hour": 560000
+    },
+    "target_voice_uc": 8000
+  },
+  "_cost_basis": {
+    "read_on": "2026-11-29",
+    "note": [
+      "Invented for the tests. No figure here is a supplier's price."
+    ]
+  },
+  "_loss_leaders": {
+    "_why": [
+      "Classes deliberately listed below their cost. Declared rather than merely true, because",
+      "scripts/guard-placeholder.ts refuses a class whose rate does not cover its cost, and a",
+      "price below cost should be impossible to reach by a typo and a single line to reach on",
+      "purpose. None is declared in this fixture."
+    ],
+    "declared_on": "2026-11-29",
+    "classes": {}
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "watt-host-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The program a host runs on its own machine to rent out its GPUs through WATT.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\""
+  }
+}

@@ -1,0 +1,2841 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WATT — Dashboard</title>
+<meta name="description" content="Rent a GPU by the second. Your balance, machines, deposits and receipts in one place.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFB224' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M6.5 15.5l3.5-6 3 3.5 4.5-6'/%3E%3C/svg%3E">
+<script>
+  /* Before first paint, so a stored choice never flashes the other theme. */
+  (function () {
+    try {
+      var t = localStorage.getItem('watt-theme');
+      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked: the system preference decides */ }
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ──────────────────────────────────────────────────────────────────────────
+   TOKENS: the palette, light theme first.
+   The values match site/index.html so the two read as one product. The light
+   page background is one step darker than the site's, so that white cards
+   have a visible edge.
+   ────────────────────────────────────────────────────────────────────────── */
+:root {
+  --bg:#F5F4F1; --bg-raise:#FFFFFF; --bg-sunken:#F4F2EE; --bg-hover:#F8F7F4;
+  --line:#E5E2DB; --line-soft:#EFEDE7;
+  --ink:#15171A; --ink-2:#5E646D; --ink-3:#696D74;
+  --action:#1F4FE0; --action-text:#1F4FE0; --action-ink:#FFFFFF;
+  --live:#9F5E00; --up:#207C50; --down:#BD443E;
+  --up-bg:#E5F2EA; --live-bg:#FBF0DC; --down-bg:#FBE9E8; --mute-bg:#EFEDE8; --action-bg:#E8EDFC;
+  --shadow:0 1px 2px rgb(21 23 26 / .05);
+  --shadow-lg:0 16px 40px rgb(21 23 26 / .14), 0 2px 6px rgb(21 23 26 / .06);
+  --veil:rgb(21 23 26 / .38);
+  --sans:"Instrument Sans","Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono","Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,0,0,1);
+  --gut:24px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:#0A0B0D; --bg-raise:#111317; --bg-sunken:#0D0F12; --bg-hover:#15181D;
+    --line:#1E2128; --line-soft:#16191F;
+    --ink:#E9EAEC; --ink-2:#9AA0A8; --ink-3:#787F89;
+    --action:#2F6AFD; --action-text:#6E9BFF; --action-ink:#FFFFFF;
+    --live:#FFB224; --up:#3DD68C; --down:#FF5F56;
+    --up-bg:rgb(61 214 140 / .12); --live-bg:rgb(255 178 36 / .12); --down-bg:rgb(255 95 86 / .12); --mute-bg:#191C21; --action-bg:rgb(47 106 253 / .16);
+    --shadow:none;
+    --shadow-lg:0 18px 48px rgb(0 0 0 / .55);
+    --veil:rgb(0 0 0 / .6);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#0A0B0D; --bg-raise:#111317; --bg-sunken:#0D0F12; --bg-hover:#15181D;
+  --line:#1E2128; --line-soft:#16191F;
+  --ink:#E9EAEC; --ink-2:#9AA0A8; --ink-3:#787F89;
+  --action:#2F6AFD; --action-text:#6E9BFF; --action-ink:#FFFFFF;
+  --live:#FFB224; --up:#3DD68C; --down:#FF5F56;
+  --up-bg:rgb(61 214 140 / .12); --live-bg:rgb(255 178 36 / .12); --down-bg:rgb(255 95 86 / .12); --mute-bg:#191C21; --action-bg:rgb(47 106 253 / .16);
+  --shadow:none;
+  --shadow-lg:0 18px 48px rgb(0 0 0 / .55);
+  --veil:rgb(0 0 0 / .6);
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--action-text);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.015em}
+p{margin:0}
+dl,dd{margin:0}
+[hidden]{display:none !important}
+.mono,.num,code,.tbl td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.muted{color:var(--ink-3)} .ink2{color:var(--ink-2)}
+.ok{color:var(--up)} .bad{color:var(--down)} .warn{color:var(--live)}
+.tiny{font-size:12.5px;line-height:1.55;color:var(--ink-3)}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* ── top bar ─────────────────────────────────────────────────────────────── */
+.top{position:sticky;top:0;z-index:30;background:var(--bg-raise);border-bottom:1px solid var(--line)}
+.top-in,.tabs-in,.main,.foot-in{max-width:1200px;margin:0 auto;padding-left:var(--gut);padding-right:var(--gut);width:100%}
+.top-in{height:60px;display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:600;font-size:18px;letter-spacing:-.02em}
+.brand:hover{text-decoration:none}
+.brand svg{color:var(--action);flex:none}
+.brand .sep{width:1px;height:20px;background:var(--line);margin-left:6px}
+.brand .prod{font-size:14px;font-weight:500;color:var(--ink-2);letter-spacing:0}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.health{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.health i{width:7px;height:7px;border-radius:50%;background:var(--ink-3)}
+.health.ok i{background:var(--up)} .health.bad i{background:var(--down)}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;border:1px solid transparent;background:none;color:var(--ink-2);cursor:pointer;flex:none}
+.icon-btn:hover{background:var(--bg-sunken);color:var(--ink)}
+.tabs-in{display:flex;align-items:center;gap:20px}
+.tabs{display:flex;gap:26px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{position:relative;display:block;padding:11px 0 13px;color:var(--ink-2);font-size:14px;font-weight:500;white-space:nowrap}
+.tabs a:hover{color:var(--ink);text-decoration:none}
+.tabs a[aria-current="page"]{color:var(--ink)}
+.tabs a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--ink)}
+.net{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-3);white-space:nowrap}
+.net svg{color:var(--ink-3)}
+
+/* ── buttons and inputs ──────────────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 16px;border-radius:8px;border:1px solid transparent;font:500 14px/1 var(--sans);letter-spacing:-.005em;cursor:pointer;white-space:nowrap;text-decoration:none;transition:background .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
+.btn:hover{text-decoration:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--action);color:var(--action-ink)}
+.btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--action) 86%,#000)}
+.btn-secondary{background:var(--bg-raise);color:var(--ink);border-color:var(--line)}
+.btn-secondary:hover:not(:disabled){background:var(--bg-sunken);border-color:var(--ink-3)}
+.btn-ghost{background:none;color:var(--ink-2)}
+.btn-ghost:hover:not(:disabled){background:var(--bg-sunken);color:var(--ink)}
+.btn-danger{background:var(--bg-raise);color:var(--down);border-color:var(--line)}
+.btn-danger:hover:not(:disabled){background:var(--down-bg);border-color:var(--down)}
+.btn-sm{height:32px;padding:0 12px;font-size:13px;border-radius:7px}
+.btn-wide{width:100%}
+.input{height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg-raise);color:var(--ink);font:14px var(--sans);min-width:0}
+.input::placeholder{color:var(--ink-3)}
+.input:focus{outline:2px solid var(--action);outline-offset:-1px}
+.input.mono{font:13px var(--mono)}
+.field{display:grid;gap:6px;min-width:0;font-size:13px;color:var(--ink-2);font-weight:500}
+.field > *{min-width:0}
+.chk{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--ink-2);cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--action)}
+
+/* ── account chip ────────────────────────────────────────────────────────── */
+.acct{position:relative}
+.chip{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg-raise);color:var(--ink);font:500 13px var(--mono);cursor:pointer}
+.chip:hover{background:var(--bg-sunken)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--up);flex:none}
+.chip svg{color:var(--ink-3)}
+.menu{position:absolute;right:0;top:calc(100% + 8px);width:280px;background:var(--bg-raise);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);padding:6px;z-index:40}
+.menu-h{padding:10px 12px;font-size:12.5px;color:var(--ink-3)}
+.menu-h b{display:block;margin-top:4px;color:var(--ink);font:500 12.5px/1.5 var(--mono);word-break:break-all}
+.menu-net{display:flex;align-items:center;gap:8px;margin:0 6px 6px;padding:8px 10px;border-radius:8px;background:var(--bg-sunken);font-size:13px;color:var(--ink-2)}
+.menu-net i{width:7px;height:7px;border-radius:50%;background:var(--up)}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:8px;background:none;color:var(--ink);font:14px var(--sans);text-align:left;cursor:pointer}
+.menu button:hover{background:var(--bg-sunken)}
+.menu hr{border:0;border-top:1px solid var(--line-soft);margin:6px 0}
+
+/* ── layout ──────────────────────────────────────────────────────────────── */
+.main{flex:1;padding-top:28px;padding-bottom:64px}
+.view{display:grid;gap:20px;min-width:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.head h1{font-size:24px;letter-spacing:-.02em}
+.head p{margin-top:4px;color:var(--ink-2);max-width:72ch}
+.head-r{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.card{background:var(--bg-raise);border:1px solid var(--line);border-radius:14px;padding:20px 24px;box-shadow:var(--shadow);min-width:0}
+.card.flush{padding:0;overflow:hidden}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.card.flush > .card-h{margin:0;padding:16px 24px;border-bottom:1px solid var(--line)}
+.card-h h3{font-size:15px}
+.card-h a{font-size:13.5px}
+.card-pad{padding:16px 24px}
+.grid-2{display:grid;gap:20px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.grid-ov{display:grid;gap:20px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:stretch}
+.stats{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.stat{padding:18px 20px;display:flex;flex-direction:column}
+.tier{display:flex;gap:24px;align-items:center;padding:18px 20px;margin-top:16px;flex-wrap:wrap}
+.tier[hidden]{display:none}
+.tier-now{min-width:200px;flex:0 0 auto}
+.tier-steps{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));flex:1 1 320px}
+.tier-step{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink-2)}
+.tier-step b{display:block;font:500 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.tier-step.on{border-color:var(--live);background:var(--live-bg)}
+.tier-step.on b{color:var(--live)}
+.stat-l{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
+.stat-l svg{color:var(--ink-3)}
+.stat-v{margin-top:10px;font:500 24px/1.15 var(--mono);letter-spacing:-.015em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-v.text{font:600 18px/1.3 var(--sans);letter-spacing:-.01em;white-space:normal}
+.stat-s{margin-top:auto;padding-top:8px;font-size:12.5px;color:var(--ink-3)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* ── connect ─────────────────────────────────────────────────────────────── */
+.connect{padding:28px}
+.tile{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;color:var(--ink-2);background:var(--bg-raise);margin-bottom:44px}
+.connect h2{font-size:22px;letter-spacing:-.02em;margin-bottom:6px}
+.connect p{color:var(--ink-2);max-width:54ch}
+.connect .row{margin-top:22px}
+.connect .tiny{margin-top:12px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:16px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start;font-size:14px;color:var(--ink-2)}
+.steps li::before{counter-increment:s;content:counter(s);width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:var(--bg-sunken);color:var(--ink);font:500 12.5px var(--mono)}
+.steps b{display:block;color:var(--ink);font-weight:600}
+.signin{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.signin p{color:var(--ink-2)}
+
+/* ── pills ───────────────────────────────────────────────────────────────── */
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;background:var(--mute-bg);color:var(--ink-2);font:500 12px var(--sans);white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.up{background:var(--up-bg);color:var(--up)}
+.pill.wait{background:var(--live-bg);color:var(--live)}
+.pill.down{background:var(--down-bg);color:var(--down)}
+.badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--ink-2);white-space:nowrap}
+
+/* ── the gpu list ────────────────────────────────────────────────────────── */
+.gpus{list-style:none;margin:0;padding:0}
+.gpu{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.7fr) minmax(0,1.1fr) minmax(0,.9fr) 112px;gap:16px;align-items:center;padding:16px 24px;border-top:1px solid var(--line-soft)}
+.gpu:first-child{border-top:0}
+.gpu.gh{padding-top:11px;padding-bottom:11px;border-bottom:1px solid var(--line);background:var(--bg-sunken);font-size:11.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+.gpu.gh + .gpu{border-top:0}
+.gpu.off .gpu-name,.gpu.off .gpu-price b{color:var(--ink-2)}
+.gpu-name{font-weight:600;font-size:15px;text-transform:uppercase;letter-spacing:.01em}
+.gpu-spec{margin-top:2px;font-size:12.5px;color:var(--ink-3)}
+.gpu-spec .m{display:none}
+.gpu-mem{font:500 14px var(--mono)}
+.gpu-price b{display:block;font:500 15px/1.3 var(--mono)}
+.gpu-price span{font:12px var(--mono);color:var(--ink-3)}
+.gpu-act{text-align:right}
+.empty{padding:28px 24px;text-align:center;color:var(--ink-3);font-size:14px}
+
+/* ── tables ──────────────────────────────────────────────────────────────── */
+.tbl-scroll{overflow-x:auto;contain:paint}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{padding:10px 16px;text-align:left;white-space:nowrap;background:var(--bg-sunken);border-bottom:1px solid var(--line);font:500 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+.tbl td{padding:12px 16px;border-bottom:1px solid var(--line-soft);white-space:nowrap;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl th:first-child,.tbl td:first-child{padding-left:24px}
+.tbl th:last-child,.tbl td:last-child{padding-right:24px}
+.tbl .num{text-align:right}
+.tbl td.num{font-size:13px}
+.tbl .act{text-align:right}
+.tbl .act .btn + .btn,.tbl .act a + .btn,.tbl .act .btn + a{margin-left:6px}
+.tbl td.empty{text-align:center;padding:28px 24px;white-space:normal}
+.sub{display:block;margin-top:2px;font:12px var(--mono);color:var(--ink-3)}
+.name{font-weight:600;text-transform:uppercase;letter-spacing:.01em}
+
+/* ── callouts, commands, lists ───────────────────────────────────────────── */
+.callout{border:1px solid var(--line);background:var(--bg-sunken);border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.55;color:var(--ink-2)}
+.callout strong{color:var(--ink)}
+.callout.warn{background:var(--live-bg);border-color:color-mix(in srgb,var(--live) 35%,var(--line))}
+.callout.err{background:var(--down-bg);border-color:color-mix(in srgb,var(--down) 35%,var(--line));color:var(--down)}
+.callout.good{background:var(--up-bg);border-color:color-mix(in srgb,var(--up) 35%,var(--line))}
+.callout .row{margin-top:12px}
+.cmd{display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg-raise);font:13px var(--mono);color:var(--ink);overflow:hidden}
+/* The command scrolls inside its box and the Copy button stays in place, so a long host
+   name never pushes the button off a phone screen. */
+.cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+/* In the connect dialog the whole command wraps, so the address is never cut off. */
+#accessDlg .cmd code{white-space:normal;overflow-wrap:anywhere}
+.copy{flex:none;padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg-raise);color:var(--ink-2);font:500 12px var(--sans);cursor:pointer}
+.copy:hover{color:var(--ink);border-color:var(--ink-3)}
+.facts{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:10px;font:12.5px var(--mono);color:var(--ink-3)}
+.rows{margin-top:16px;border-top:1px solid var(--line-soft)}
+.rows > div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
+.rows dt{color:var(--ink-2)}
+.rows dd{font:500 14px var(--mono);text-align:right}
+.big{margin-top:6px;font:500 34px/1.1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.actions{display:grid;gap:10px}
+.action{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--bg-raise);transition:background .15s var(--ease),border-color .15s var(--ease)}
+.action:hover{text-decoration:none;background:var(--bg-hover);border-color:var(--ink-3)}
+.action .ai{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:var(--action-bg);color:var(--action-text);flex:none}
+.action b{display:block;font-weight:600;font-size:14.5px}
+.action span{font-size:12.5px;color:var(--ink-3)}
+.action svg.go{margin-left:auto;color:var(--ink-3);flex:none}
+.notes{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.notes li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px;font-size:13px;color:var(--ink-2)}
+.notes li svg{margin-top:2px;color:var(--ink-3)}
+
+/* ── add funds ───────────────────────────────────────────────────────────── */
+.money{display:flex;align-items:center;width:100%;min-width:0;height:50px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg-raise)}
+.money:focus-within{outline:2px solid var(--action);outline-offset:-1px}
+.money span{font:500 20px var(--mono);color:var(--ink-3)}
+.money input{flex:1;width:100%;min-width:0;padding:0 6px;border:0;background:none;outline:none;color:var(--ink);font:500 20px var(--mono)}
+.money em{font-style:normal;font-size:13px;color:var(--ink-3)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px}
+.chips button{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg-raise);color:var(--ink-2);font:500 13px var(--mono);cursor:pointer}
+.chips button:hover{color:var(--ink);border-color:var(--ink-3)}
+#fundStatus:not(:empty){margin-top:16px}
+.fsteps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fsteps li{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-3)}
+.fsteps li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
+.fsteps li.now{color:var(--ink)} .fsteps li.now::before{background:var(--live)}
+.fsteps li.done{color:var(--ink-2)} .fsteps li.done::before{background:var(--up)}
+.fsteps li.fail{color:var(--down)} .fsteps li.fail::before{background:var(--down)}
+
+/* ── dialogs ─────────────────────────────────────────────────────────────── */
+dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;border:1px solid var(--line);border-radius:16px;background:var(--bg-raise);color:var(--ink);box-shadow:var(--shadow-lg)}
+dialog::backdrop{background:var(--veil)}
+.dlg{display:flex;flex-direction:column;max-height:calc(100vh - 34px)}
+.dlg-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 16px 0 24px}
+.dlg-h h2{font-size:18px}
+/* Rows at their content's height: otherwise an overflow-hidden child (the summary) shrinks
+   to its border once the body is taller than the dialog, as the community notice makes it. */
+.dlg-b{display:grid;gap:18px;grid-auto-rows:max-content;padding:16px 24px 8px;overflow:auto}
+.dlg-f{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px 20px;border-top:1px solid var(--line-soft);margin-top:8px}
+.sec-t{margin-bottom:8px;font-size:13px;font-weight:600}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--line)}
+.sum > div{padding:10px 12px;background:var(--bg-sunken)}
+.sum span{display:block;font-size:12px;color:var(--ink-3)}
+.sum b{font:500 14px var(--mono)}
+.wallets{display:grid;gap:8px}
+.wallet{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg-raise);color:var(--ink);font:500 14.5px var(--sans);text-align:left;cursor:pointer}
+.wallet:hover{background:var(--bg-sunken);border-color:var(--ink-3)}
+.wallet img,.wallet .wi{width:28px;height:28px;border-radius:7px;flex:none}
+.wallet .wi{display:flex;align-items:center;justify-content:center;background:var(--bg-sunken);color:var(--ink-2)}
+.wallet .tag{margin-left:auto;font-size:12px;font-weight:400;color:var(--ink-3)}
+.klist{display:grid;gap:6px}
+.kitem{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:13.5px}
+.kitem .sub{margin:0;overflow-wrap:anywhere}
+.dlg-b > *, .kitem > div{min-width:0}
+.keyadd{display:flex;gap:10px;flex-wrap:wrap}
+.keyadd .input{flex:1 1 260px}
+dialog .keyadd .input{flex-basis:160px}
+
+/* ── developer log, toasts, footer ───────────────────────────────────────── */
+details.devlog{padding:0}
+details.devlog summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;font-weight:600;font-size:14px;cursor:pointer;list-style:none}
+details.devlog summary::-webkit-details-marker{display:none}
+details.devlog summary span{font-weight:400;font-size:12.5px;color:var(--ink-3)}
+#log{max-height:320px;overflow:auto;padding:14px 24px;border-top:1px solid var(--line);background:var(--bg-sunken);font:12px/1.7 var(--mono);color:var(--ink-2);white-space:pre-wrap;word-break:break-word}
+#log .m{color:var(--ink)}
+.toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:grid;gap:8px;width:min(380px,calc(100vw - 32px))}
+.toast{padding:12px 14px;border-radius:10px;background:var(--ink);color:var(--bg-raise);font-size:13.5px;line-height:1.45;box-shadow:var(--shadow-lg)}
+.toast.bad{background:var(--down);color:#fff}
+.foot{border-top:1px solid var(--line);background:var(--bg-raise)}
+.foot-in{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding-top:18px;padding-bottom:18px;font-size:12.5px;color:var(--ink-3)}
+
+/* ── hosting and community-hosted offers ─────────────────────────────────── */
+.vgrid{display:grid;gap:20px;min-width:0}
+#hostAlert:empty,#hostError:empty{display:none}
+/* The badge §16 of docs/marketplace.md puts on an offer, a machine and an instance. In the
+   caution colour, because what it marks is a machine a stranger controls. */
+.badge.comm{border-color:color-mix(in srgb,var(--live) 45%,var(--line));background:var(--live-bg);color:var(--live);font-weight:500}
+.gpu-name .badge,.lead .badge{margin-left:8px;vertical-align:1px;text-transform:none;letter-spacing:0}
+.comm-line{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:12px 24px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.callout p + p{margin-top:8px}
+.callout + .callout{margin-top:12px}
+#tokSecret:not(:empty){margin-top:12px}
+.callout .chk{margin-top:12px;align-items:flex-start;color:var(--ink);font-weight:500}
+.callout .chk input{margin-top:2px;flex:none}
+.where{display:grid;gap:8px}
+.where .chk input{flex:none}
+.terms{max-height:300px;overflow:auto;margin-top:8px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg-sunken);font-size:13px;line-height:1.55;color:var(--ink-2)}
+.terms ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.terms strong{color:var(--ink)}
+.req{margin:0;padding:0;list-style:none;display:grid;gap:9px}
+.req li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:9px;font-size:13.5px;color:var(--ink-2)}
+.req li svg{margin-top:3px;color:var(--up)}
+.cmd.multi{align-items:flex-start}
+.cmd.multi code{white-space:pre;line-height:1.65}
+.steps li > div{min-width:0}
+.steps .tiny{margin-top:6px}
+.steps .keyadd{margin-top:10px}
+.cfg{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px}
+.cfg .field{font-size:12.5px}
+details.reqs{margin-top:8px}
+details.reqs summary{cursor:pointer;color:var(--action-text);font-size:13.5px;width:max-content;max-width:100%}
+.hm{border-top:1px solid var(--line)}
+.hm:first-child{border-top:0}
+.hm-h{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:16px 24px 0}
+.hm-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.hm-name{font-weight:600;font-size:15px;overflow-wrap:anywhere;min-width:0}
+.hm .facts{padding:0 24px;margin-top:8px}
+.hm .facts span{overflow-wrap:anywhere}
+.hm-note{margin:10px 24px 0}
+.hm .tbl-scroll{margin-top:14px;border-top:1px solid var(--line-soft)}
+.hm-rec{padding:10px 24px 16px;font-size:12.5px;color:var(--ink-3)}
+.hm .tbl .sub{overflow-wrap:anywhere}
+/* Text a host typed wraps, so a long label cannot push a table sideways. */
+.tbl td.wrap{white-space:normal;overflow-wrap:anywhere;min-width:120px}
+.addr{overflow-wrap:anywhere}
+
+/* ── narrow screens ──────────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid-ov,.grid-2{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width: 760px) {
+  :root{--gut:16px}
+  .top-in{height:56px;gap:8px}
+  .brand .sep,.brand .prod,.health,.net{display:none}
+  .main{padding-top:20px}
+  .card{padding:16px}
+  .card.flush > .card-h,.card-pad{padding:14px 16px}
+  .connect{padding:20px}
+  .tile{margin-bottom:26px}
+  .head h1{font-size:21px}
+  .stats{gap:12px}
+  .stat{padding:14px 16px}
+  .stat-v{font-size:19px}
+  .big{font-size:28px}
+  .tbl th:first-child,.tbl td:first-child{padding-left:16px}
+  .tbl th:last-child,.tbl td:last-child{padding-right:16px}
+  .tbl th,.tbl td{padding-left:12px;padding-right:12px}
+  .gpu.gh{display:none}
+  .gpu{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main price" "stat act";row-gap:10px;padding:14px 16px}
+  .gpu-main{grid-area:main} .gpu-price{grid-area:price;text-align:right} .gpu-stat{grid-area:stat} .gpu-act{grid-area:act}
+  .gpu-mem{display:none}
+  .gpu-spec .m{display:inline}
+  .dlg-h{padding:16px 10px 0 18px}
+  .dlg-b{padding:14px 18px 6px}
+  .dlg-f{padding:14px 18px 16px}
+  .sum{grid-template-columns:minmax(0,1fr)}
+  /* Tables become one block per row, each cell labelled, so nothing scrolls sideways
+     and the buttons on a row stay in reach of a thumb. */
+  .tbl.stack thead{display:none}
+  .tbl.stack,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:100%}
+  .tbl.stack tr{padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+  .tbl.stack tr:last-child{border-bottom:0}
+  .tbl.stack td,.tbl.stack td:first-child,.tbl.stack td:last-child{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 0;border:0;white-space:normal;text-align:right}
+  .tbl.stack td::before{content:attr(data-label);flex:none;color:var(--ink-3);font:12.5px var(--sans);text-align:left}
+  .tbl.stack td.lead{display:block;padding-bottom:6px;text-align:left}
+  .tbl.stack td.lead::before,.tbl.stack td.act::before,.tbl.stack td.empty::before{display:none}
+  .tbl.stack td.act{justify-content:flex-start;padding-top:10px}
+  .tbl.stack td.empty{display:block;padding:24px 0;text-align:center}
+  .tbl.stack td.mono{word-break:break-all}
+  .comm-line{padding:12px 16px}
+  .cfg{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hm-h{padding:14px 16px 0}
+  .hm .facts{padding:0 16px}
+  .hm-note{margin:10px 16px 0}
+  .hm-rec{padding:10px 16px 14px}
+  .terms{max-height:240px}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#overview" aria-label="WATT dashboard">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2.5-6.5 4.5 13 2.5-6.5H22"/></svg>
+      <span>watt</span>
+      <span class="sep" aria-hidden="true"></span>
+      <span class="prod">Dashboard</span>
+    </a>
+    <div class="top-r">
+      <span class="health" id="status" role="status"><i></i><span>Checking…</span></span>
+      <button class="icon-btn" id="tt" type="button" aria-label="Switch theme">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.25"></circle><path d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor" stroke="none"></path></svg>
+      </button>
+      <button class="btn btn-primary" id="connectTop" type="button" data-auth="out">Connect wallet</button>
+      <div class="acct" data-auth="in" hidden>
+        <button class="chip" id="acctBtn" type="button" aria-haspopup="menu" aria-expanded="false">
+          <span class="dot" aria-hidden="true"></span><span id="acctAddr"></span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="menu" id="acctMenu" role="menu" hidden>
+          <div class="menu-h">Signed in as<b id="acctFull"></b></div>
+          <div class="menu-net"><i aria-hidden="true"></i>Robinhood Chain</div>
+          <button type="button" role="menuitem" id="copyAddr">Copy address</button>
+          <hr>
+          <button type="button" role="menuitem" id="signOut">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="tabs-in">
+    <nav class="tabs" aria-label="Dashboard">
+      <a href="#overview" data-tab="overview">Overview</a>
+      <a href="#gpus" data-tab="gpus">GPUs</a>
+      <a href="#billing" data-tab="billing">Billing</a>
+      <a href="#keys" data-tab="keys">SSH keys</a>
+      <a href="#api" data-tab="api">API</a>
+      <a href="#host" data-tab="host">Host</a>
+    </nav>
+    <span class="net">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7z"/><path d="m9 12 2 2 4-4"/></svg>
+      Billed per second · Settles on Robinhood Chain
+    </span>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- ═══ OVERVIEW ═══════════════════════════════════════════════════════════ -->
+  <section class="view" id="view-overview" aria-labelledby="h-overview">
+    <div class="head"><div><h1 id="h-overview">Overview</h1></div></div>
+
+    <div class="grid-ov" data-auth="out">
+      <div class="card connect">
+        <div class="tile" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4h-12A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/><path d="M14 9.5h6.5v5H14a2.5 2.5 0 0 1 0-5z"/></svg>
+        </div>
+        <h2>Connect your wallet</h2>
+        <p>Your wallet is your account: no email, no password. Sign in to rent a GPU and to see your balance, your machines and every charge.</p>
+        <div class="row">
+          <button class="btn btn-primary" type="button" data-connect="phantom">Connect Phantom</button>
+          <button class="btn btn-secondary" type="button" data-connect="other">Other wallet</button>
+        </div>
+        <p class="tiny">Signing in asks your wallet for a signature. It moves no funds and costs no gas.</p>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>How it works</h3></div>
+        <ol class="steps">
+          <li><div><b>Connect a wallet</b>Phantom or any browser wallet that speaks Ethereum.</div></li>
+          <li><div><b>Add funds in USDG</b>Sent from your wallet on Robinhood Chain. One dollar of USDG is one dollar of credit.</div></li>
+          <li><div><b>Rent a GPU</b>You pay the hourly rate by the second, and you can stop at any moment.</div></li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="stats" data-auth="in" hidden>
+      <div class="card stat">
+        <div class="stat-l">Balance</div>
+        <div class="stat-v" id="sBal">—</div>
+        <div class="stat-s" id="sBalSub">&nbsp;</div>
+      </div>
+      <div class="card stat">
+        <div class="stat-l">Available to spend</div>
+        <div class="stat-v" id="sAvail">—</div>
+        <div class="stat-s" id="sAvailSub">&nbsp;</div>
+      </div>
+      <div class="card stat">
+        <div class="stat-l">Machine</div>
+        <div class="stat-v text" id="sMach">None running</div>
+        <div class="stat-s" id="sMachSub"><a href="#gpus">Rent a GPU</a></div>
+      </div>
+      <div class="card stat">
+        <div class="stat-l">Spent, last 7 days</div>
+        <div class="stat-v" id="sSpent">—</div>
+        <div class="stat-s" id="sSpentSub">&nbsp;</div>
+      </div>
+    </div>
+
+    <div class="card tier" id="tierCard" data-auth="in" hidden>
+      <div class="tier-now">
+        <div class="stat-l">$WATT in this wallet</div>
+        <div class="stat-v" id="tBal">—</div>
+        <div class="stat-s" id="tSub">&nbsp;</div>
+      </div>
+      <div class="tier-steps" id="tSteps"></div>
+    </div>
+
+    <div class="grid-2" data-auth="in" hidden>
+      <div class="card flush">
+        <div class="card-h"><h3>Recent activity</h3><a href="#billing">All receipts</a></div>
+        <div class="tbl-scroll"><table class="tbl"><tbody id="ovActivity"><tr><td class="empty">Nothing yet. Charges, deposits and credits show up here.</td></tr></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Quick actions</h3></div>
+        <div class="actions">
+          <a class="action" href="#gpus">
+            <span class="ai" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
+            <div><b>Rent a GPU</b><span id="qaRent">Billed per second</span></div>
+            <svg class="go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+          <a class="action" href="#billing">
+            <span class="ai" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
+            <div><b>Add funds</b><span>USDG on Robinhood Chain</span></div>
+            <svg class="go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+          <a class="action" href="#keys">
+            <span class="ai" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg></span>
+            <div><b>SSH keys</b><span id="qaKeys">How you get into a machine</span></div>
+            <svg class="go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+          <a class="action" href="#host">
+            <span class="ai" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+            <div><b>Rent out your GPUs</b><span>Host a machine and be paid for every second it serves</span></div>
+            <svg class="go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card flush">
+      <div class="card-h"><h3>GPUs</h3><a href="#gpus">See all and rent</a></div>
+      <ul class="gpus" id="ovGpus"><li class="empty">Loading prices…</li></ul>
+    </div>
+  </section>
+
+  <!-- ═══ GPUS ═══════════════════════════════════════════════════════════════ -->
+  <section class="view" id="view-gpus" aria-labelledby="h-gpus" hidden>
+    <div class="head">
+      <div>
+        <h1 id="h-gpus">GPUs</h1>
+        <p>A whole machine of your own. You pay the hourly rate by the second, from the moment it answers until the moment you stop it.</p>
+      </div>
+      <div class="head-r">
+        <span class="tiny" id="freshness"></span>
+        <button class="btn btn-secondary btn-sm" type="button" id="autoRent">Rent the cheapest with 24 GB+</button>
+      </div>
+    </div>
+
+    <div class="card flush">
+      <ul class="gpus" id="machines">
+        <li class="gpu gh" aria-hidden="true"><span>GPU</span><span>Memory</span><span>Price</span><span>Status</span><span></span></li>
+        <li class="empty">Loading…</li>
+      </ul>
+    </div>
+    <p class="tiny" id="mcEmptyNote">The rate you start at is locked for the life of the machine. A later price change never touches a machine that is already running.</p>
+
+    <!-- Offers on GPUs that people rent out through WATT (docs/marketplace.md §10.4). Their
+         own list, never mixed into the one above: that one is what a request rents unless it
+         asks for community hosting. Hidden while nothing has ever been seen offered here. -->
+    <div class="card flush" id="communityCard" hidden>
+      <div class="card-h"><h3>Community-hosted GPUs</h3><span class="tiny" id="communityFresh"></span></div>
+      <p class="comm-line"><span class="badge comm">Community hosted</span><span><!-- §16 badge line -->Runs on a computer owned by an individual host, not one WATT rents from a machine supplier. The host can see everything on it.<!-- /§16 badge line --></span></p>
+      <ul class="gpus" id="communityMachines"></ul>
+    </div>
+
+    <div class="card flush" id="myMachines" data-auth="in" hidden>
+      <div class="card-h"><h3>Your machines</h3><span class="tiny" id="instHint"></span></div>
+      <div class="tbl-scroll">
+        <table class="tbl stack">
+          <thead><tr><th>Machine</th><th>State</th><th class="num">Running for</th><th class="num">Charged</th><th class="num">Balance lasts</th><th class="act"><span class="vh">Actions</span></th></tr></thead>
+          <tbody id="instances"><tr><td colspan="6" class="empty">No machines yet. Pick a GPU above to start one.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ BILLING ════════════════════════════════════════════════════════════ -->
+  <section class="view" id="view-billing" aria-labelledby="h-billing" hidden>
+    <div class="head"><div><h1 id="h-billing">Billing</h1><p>Your balance, your deposits and a receipt for every charge.</p></div></div>
+    <div class="card signin" data-auth="out"><p>Connect your wallet to see your balance and add funds.</p><button class="btn btn-primary" type="button" data-connect="open">Connect wallet</button></div>
+
+    <div class="grid-2" data-auth="in" hidden>
+      <div class="card">
+        <div class="card-h"><h3>Balance</h3></div>
+        <div class="big" id="bBal">—</div>
+        <dl class="rows">
+          <div><dt>Available to spend</dt><dd id="bAvail">—</dd></div>
+          <div><dt>Reserved for a running machine</dt><dd id="bHeld">—</dd></div>
+          <div><dt>From your deposits</dt><dd id="bRefund">—</dd></div>
+          <div><dt>Promotional credit</dt><dd id="bGrant">—</dd></div>
+        </dl>
+        <p class="tiny" style="margin-top:12px">Withdrawals are not open yet, so deposit only what you plan to spend. Promotional credit is spent like any other balance.</p>
+      </div>
+
+      <div class="card" id="fundCard">
+        <div class="card-h"><h3>Add funds</h3><span class="badge">USDG · Robinhood Chain</span></div>
+        <label class="field" for="fundAmt">Amount
+          <span class="money"><span aria-hidden="true">$</span><input id="fundAmt" inputmode="decimal" autocomplete="off" value="20" aria-describedby="fundRange"><em>USDG</em></span>
+        </label>
+        <div class="chips" role="group" aria-label="Quick amounts">
+          <button type="button" data-amt="10">$10</button><button type="button" data-amt="25">$25</button><button type="button" data-amt="50">$50</button><button type="button" data-amt="100">$100</button>
+        </div>
+        <button class="btn btn-primary btn-wide" type="button" id="fundGo">Deposit with wallet</button>
+        <ul class="notes" id="fundRange">
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>Send from the wallet you signed in with. Never send from an exchange: we credit the address that sends.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>You need a little ETH on Robinhood Chain to pay the network fee.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>$5 to $1,000 per deposit. Credited after 12 confirmations.</span></li>
+        </ul>
+        <div id="fundStatus" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="card flush" data-auth="in" hidden>
+      <div class="card-h"><h3>Deposits</h3></div>
+      <div class="tbl-scroll">
+        <table class="tbl stack">
+          <thead><tr><th>Date</th><th class="num">Amount</th><th>Status</th><th>Transaction</th></tr></thead>
+          <tbody id="deposits"><tr><td colspan="4" class="empty">No deposits yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card flush" data-auth="in" hidden>
+      <div class="card-h"><h3>Receipts</h3><span class="tiny">One per item per hour. Sealing receipts on chain is not live yet.</span></div>
+      <div class="tbl-scroll">
+        <table class="tbl stack">
+          <thead><tr><th>Date</th><th>What</th><th>Status</th><th class="num">Amount</th></tr></thead>
+          <tbody id="receipts"><tr><td colspan="4" class="empty">No receipts yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ SSH KEYS ═══════════════════════════════════════════════════════════ -->
+  <section class="view" id="view-keys" aria-labelledby="h-keys" hidden>
+    <div class="head"><div><h1 id="h-keys">SSH keys</h1><p>Every machine you rent accepts the keys listed here. A key made in this browser never leaves it: we receive only the public half.</p></div></div>
+    <div class="card signin" data-auth="out"><p>Connect your wallet to manage your keys.</p><button class="btn btn-primary" type="button" data-connect="open">Connect wallet</button></div>
+
+    <div class="card" data-auth="in" hidden>
+      <div class="card-h"><h3>Add a key</h3></div>
+      <div class="keyadd">
+        <button class="btn btn-primary" type="button" id="genKey">Generate a key</button>
+        <input class="input mono" id="pubKey" placeholder="or paste a public key: ssh-ed25519 AAAA…" aria-label="SSH public key" autocomplete="off" spellcheck="false">
+        <button class="btn btn-secondary" type="button" id="addKey">Add key</button>
+      </div>
+      <p class="tiny" id="keyNote" style="margin-top:10px"></p>
+      <div id="keyDrop"></div>
+    </div>
+
+    <div class="card flush" data-auth="in" hidden>
+      <div class="card-h"><h3>Your keys</h3><span class="tiny">Up to ten per wallet</span></div>
+      <div class="tbl-scroll">
+        <table class="tbl stack">
+          <thead><tr><th>Name</th><th>Type</th><th>Fingerprint</th><th class="act"><span class="vh">Actions</span></th></tr></thead>
+          <tbody id="keys"><tr><td colspan="4" class="empty">No keys on this wallet yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ API ════════════════════════════════════════════════════════════════ -->
+  <section class="view" id="view-api" aria-labelledby="h-api" hidden>
+    <div class="head"><div><h1 id="h-api">API</h1><p>An API key lets a script or an agent rent machines without a browser. Each key has its own daily spending cap, checked inside the same transaction as the charge, and no key can create another key or move funds off the platform.</p></div></div>
+    <div class="card signin" data-auth="out"><p>Connect your wallet to create API keys.</p><button class="btn btn-primary" type="button" data-connect="open">Connect wallet</button></div>
+
+    <div class="card" data-auth="in" hidden>
+      <div class="card-h"><h3>Create a key</h3></div>
+      <div class="row">
+        <label class="field" style="flex:1 1 200px">Name<input class="input" id="keyLabel" value="my agent" maxlength="64"></label>
+        <label class="field" style="flex:0 1 160px">Daily cap
+          <span class="money" style="height:38px;border-radius:8px"><span aria-hidden="true" style="font-size:14px">$</span><input id="keyCap" inputmode="decimal" value="5.00" style="font-size:14px" aria-label="Daily cap in dollars"></span>
+        </label>
+        <button class="btn btn-primary" type="button" id="mint" style="align-self:flex-end">Create key</button>
+      </div>
+      <p class="tiny" style="margin-top:10px">The key can start, read and stop machines, manage SSH keys and read your balance and receipts.</p>
+      <div id="secret" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card flush" data-auth="in" hidden>
+      <div class="card-h"><h3>Your API keys</h3></div>
+      <div class="tbl-scroll">
+        <table class="tbl stack">
+          <thead><tr><th>Name</th><th>Key</th><th class="num">Daily cap</th><th class="num">Spent today</th><th>Last used</th><th>Status</th></tr></thead>
+          <tbody id="apiKeys"><tr><td colspan="6" class="empty">No API keys yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <details class="card devlog">
+      <summary>Developer log <span>Every request this page makes, as it makes it</span></summary>
+      <div id="log">ready.</div>
+    </details>
+  </section>
+
+  <!-- ═══ HOST ═══════════════════════════════════════════════════════════════ -->
+  <!-- Renting out your own GPUs (docs/marketplace.md). Every figure is read from the API;
+       the page decides nothing about what anybody is owed. -->
+  <section class="view" id="view-host" aria-labelledby="h-host" hidden>
+    <div class="head"><div><h1 id="h-host">Host</h1><p>Rent out your own GPUs on WATT. WATT sets the price, the published rate for the machine type, and you are paid <span id="hostShare">75%</span> of what the customer is charged for every second WATT confirms your machine was serving them.</p></div></div>
+    <div class="card signin" data-auth="out"><p>Connect the wallet you want to be paid to. Hosting is invite-only for now.</p><button class="btn btn-primary" type="button" data-connect="open">Connect wallet</button></div>
+    <div class="card" id="hostLoading" hidden><p class="tiny">Loading your host profile…</p></div>
+    <div id="hostError"></div>
+
+    <div class="grid-2" id="hostIntro">
+      <div class="card" id="hostHow">
+        <div class="card-h"><h3>How hosting works</h3></div>
+        <ol class="steps">
+          <li><div><b>Become a host</b>Sign in with the wallet you want to be paid to and accept the host terms. Hosting is invite-only for now.</div></li>
+          <li><div><b>Install the agent</b>A small program you can read before you run it, on a Linux machine with a GPU of a type WATT sells, a public IPv4 address and a forwarded port range.</div></li>
+          <li><div><b>WATT checks it from outside</b>Each GPU is checked before it is offered to anyone, and again every day it sits idle.</div></li>
+          <li><div><b>Get paid</b>Your share of every second WATT confirmed, in USDG to your wallet, sent by the operator when you ask.</div></li>
+        </ol>
+      </div>
+
+      <div class="card" id="hostJoin" hidden>
+        <div class="card-h"><h3>Become a host</h3><span class="tiny" id="joinVersion"></span></div>
+        <p class="ink2" style="font-size:14px">Your earnings are paid in USDG to this wallet, <span class="mono addr" id="joinAddr"></span>, and to nothing else: there is no payout address to set. The wallet is screened against the sanctions list now, and again before every payout.</p>
+        <div class="terms" tabindex="0" role="region" aria-label="Host terms">
+          <!-- §16 host terms -->
+          <ol>
+            <li><strong>Eligibility.</strong> You must control the wallet you sign in with, must not be a person or in a place subject to sanctions, and must be entitled to rent out the machine and the internet connection you list.</li>
+            <li><strong>What you run.</strong> WATT's agent runs as the administrator of your computer. It starts containers from one image, chosen by WATT, with the restrictions published in its source, and nothing else. You can read that source before you install it.</li>
+            <li><strong>What you must not do.</strong> You must not access, inspect, copy, alter or retain anything inside a customer's container or its traffic; interfere with a rental; run anything else on a listed GPU; or misstate your hardware. Doing any of these ends your hosting: the rentals it affected are refunded to their customers out of your earnings on them, and nothing further is paid out to you.</li>
+            <li><strong>Availability.</strong> Keep a listed machine on and connected. Use "take offline" before maintenance and wait for running rentals to end. A machine that drops rentals is allocated fewer, and below a published threshold none.</li>
+            <li><strong>Earnings.</strong> WATT sets the price. You earn 75% of what the customer is charged for each second WATT bills on your GPU. You earn nothing for idle time, for checks, for any time after your machine stopped answering WATT, or for <strong>any time WATT itself could not confirm your machine was serving, including while WATT's own checking was not working</strong>: that time is not billed to the customer either. WATT may change the share for future rentals with notice; it never changes for a rental already running.</li>
+            <li><strong>Payouts.</strong> Earnings on a rental can be paid out once it ended at least 96 hours ago and at least 7 days after they were earned, on your request, in USDG to the wallet you sign in with, for at least $20 at a time. Payouts are made by hand and reviewed. The wallet is screened before every payout. Earnings on a rental under dispute are held until it is decided; if a dispute is upheld, the earnings on the refunded part are removed, from future earnings if they were already paid.</li>
+            <li><strong>Your network.</strong> Customer traffic leaves from your internet address. Customers connect straight to that address, so every customer learns it, and with it roughly where your machine is. WATT's software blocks customer containers from your local network and from sending mail, and WATT stops rentals it finds abusing the network, but you are responsible for your agreement with your internet provider. Forward abuse complaints to abuse@watt.locker with the time and the port.</li>
+            <li><strong>Your risk.</strong> A customer is the administrator of a container on your computer. A container is not a complete security boundary: keep your system and GPU driver updated, and do not host on a computer that holds anything you are not prepared to lose.</li>
+            <li><strong>Taxes.</strong> Earnings are payments to you for a service. Reporting and paying tax on them is your responsibility.</li>
+            <li><strong>Ending.</strong> You can stop hosting at any time. WATT can suspend or end your hosting, with a reason. Matured earnings not under dispute remain payable.</li>
+          </ol>
+          <!-- /§16 host terms -->
+        </div>
+        <label class="chk" style="margin-top:14px"><input type="checkbox" id="joinAccept"> I accept the host terms above.</label>
+        <div class="row" style="margin-top:14px"><button class="btn btn-primary" type="button" id="joinGo" disabled>Become a host</button></div>
+        <p class="tiny" style="margin-top:10px">Hosting is invite-only for now. To ask for an invitation, write to <a href="mailto:contact@watt.locker">contact@watt.locker</a>.</p>
+        <div id="joinNote" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card" id="hostReqs">
+        <div class="card-h"><h3>What a machine needs</h3></div>
+        <ul class="req" id="reqList">
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>Linux on x86-64, with cgroup v2.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>A GPU of a type WATT sells, with MIG off and nothing else running on it.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>A GPU driver that supports CUDA 12.4 or newer.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>The container engine, version 24 or newer, with live-restore on and per-container disk quotas: its data root on XFS, mounted with project quotas.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>The GPU container toolkit, 1.17.8 or newer. Earlier releases have published container escapes.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>For each GPU, the vCPUs, RAM and disk of its machine type, plus at least 2 vCPUs and 8 GB of RAM kept for you, and 60 GB free for the image.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>A public IPv4 address, and a TCP port range forwarded to the machine: one port per GPU plus one, 100 recommended. The machine's own connections to WATT must leave from that same address. A machine behind carrier-grade NAT, or without port forwarding, cannot host yet.</span></li>
+          <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>Node.js 22.18 or newer, to run the agent.</span></li>
+        </ul>
+        <p class="tiny" style="margin-top:12px">At most 8 GPUs per machine and 10 machines per host. The agent's register command checks every requirement and names any the machine does not meet.</p>
+      </div>
+    </div>
+
+    <div class="vgrid" id="hostMain" hidden>
+      <div id="hostAlert"></div>
+
+      <div class="stats">
+        <div class="card stat"><div class="stat-l">Payable now</div><div class="stat-v" id="hsPay">—</div><div class="stat-s" id="hsPaySub">&nbsp;</div></div>
+        <div class="card stat"><div class="stat-l">Owed to you</div><div class="stat-v" id="hsOwed">—</div><div class="stat-s" id="hsOwedSub">&nbsp;</div></div>
+        <div class="card stat"><div class="stat-l">Paid out</div><div class="stat-v" id="hsPaid">—</div><div class="stat-s" id="hsPaidSub">&nbsp;</div></div>
+        <div class="card stat"><div class="stat-l">GPUs ready</div><div class="stat-v" id="hsGpus">—</div><div class="stat-s" id="hsGpusSub">&nbsp;</div></div>
+      </div>
+
+      <div class="card flush">
+        <div class="card-h"><h3>Your machines</h3><span class="tiny" id="hostPollHint"></span></div>
+        <div id="hostMachines"><p class="empty">No machines yet.</p></div>
+      </div>
+
+      <div class="card" id="addMachine">
+        <div class="card-h"><h3>Add a machine</h3><span class="tiny">On the machine, as root</span></div>
+        <ol class="steps">
+          <li><div><b>Check the machine</b>Linux with a GPU of a type WATT sells, a public IPv4 address and a forwarded port range. The register command in the last step checks every requirement again and names anything missing.
+            <details class="reqs" id="reqDetails"><summary>What a machine needs, and the commands that check it</summary>
+              <ul class="req" id="reqCopy" style="margin-top:12px"></ul>
+              <div class="cmd multi" style="margin-top:12px"><code id="checkCmds">uname -m                                         # x86_64
+stat -fc %T /sys/fs/cgroup                       # cgroup2fs
+nvidia-smi --query-gpu=name,memory.total,mig.mode.current --format=csv
+nvidia-smi --query-compute-apps=gpu_uuid,pid --format=csv   # no process listed
+docker version --format '{{.Server.Version}}'    # 24 or newer
+nvidia-ctk --version                             # 1.17.8 or newer
+docker info --format '{{.LiveRestoreEnabled}}'   # true
+node --version                                   # v22.18 or newer</code><button class="copy" type="button" data-copy-of="checkCmds">Copy</button></div>
+            </details></div></li>
+          <li><div><b>Create a host token</b>One per machine. It can act only as that machine's agent: it cannot see customers, earnings or payouts, and it binds to the first machine that registers with it.
+            <div class="keyadd"><input class="input" id="tokLabel" value="my machine" maxlength="64" aria-label="A name for the machine" autocomplete="off" spellcheck="false"><button class="btn btn-primary" type="button" id="tokGo">Create token</button></div>
+            <div id="tokSecret"></div></div></li>
+          <li><div><b>Write the configuration</b>Your public IPv4 address, the TCP port range you forward to the machine and your upload speed. Nothing typed here is sent anywhere: it only fills in the file below.
+            <div class="cfg">
+              <label class="field">Public IPv4<input class="input mono" id="cfgIp" placeholder="e.g. 45.10.20.30" autocomplete="off" spellcheck="false" inputmode="decimal"></label>
+              <label class="field">First port<input class="input mono" id="cfgFirst" value="40000" inputmode="numeric" autocomplete="off"></label>
+              <label class="field">Last port<input class="input mono" id="cfgLast" value="40099" inputmode="numeric" autocomplete="off"></label>
+              <label class="field">Upload, Mbps<input class="input mono" id="cfgUp" placeholder="e.g. 500" inputmode="numeric" autocomplete="off"></label>
+            </div>
+            <div class="cmd multi"><code id="cfgJson"></code><button class="copy" type="button" data-copy-of="cfgJson">Copy</button></div>
+            <p class="tiny">Save it as <span class="mono">agent.json</span>. The agent refuses a placeholder and says which setting is wrong; <span class="mono">"gpus"</span> can also be a list of GPU indices, to list only some.</p></div></li>
+          <li><div><b>Install the agent</b>Copy the agent, the <span class="mono">host-agent</span> directory of WATT's source, to the machine and read it first: it is what runs as root there, and it never updates itself. Then, from the directory that holds it and agent.json:
+            <div class="cmd multi"><code id="installCmds">install -d -m 0755 /opt/watt-agent /etc/watt-agent
+cp -r host-agent/. /opt/watt-agent/
+install -m 0644 agent.json /etc/watt-agent/agent.json
+install -m 0644 /opt/watt-agent/systemd/watt-agent.service /etc/systemd/system/</code><button class="copy" type="button" data-copy-of="installCmds">Copy</button></div></div></li>
+          <li><div><b>Register it and start the service</b>
+            <div class="cmd multi"><code id="startCmds">node /opt/watt-agent/src/main.ts register
+systemctl daemon-reload
+systemctl enable --now watt-agent
+journalctl -u watt-agent -f</code><button class="copy" type="button" data-copy-of="startCmds">Copy</button></div>
+            <p class="tiny">The machine then shows under Your machines: Verifying while WATT checks each GPU from outside, then Online, with its GPUs Ready. The unit runs <span class="mono">/usr/bin/node</span>; if Node.js is elsewhere, change its ExecStart. The full guide, with what the agent does to your machine and how to stop, is <span class="mono">docs/host-agent.md</span> beside the agent's source.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="card flush">
+        <div class="card-h"><h3>Host tokens</h3><span class="tiny">One live token per machine</span></div>
+        <div class="tbl-scroll">
+          <table class="tbl stack">
+            <thead><tr><th>Name</th><th>Token</th><th>Machine</th><th>Last used</th><th>Status</th><th class="act"><span class="vh">Actions</span></th></tr></thead>
+            <tbody id="hostTokens"><tr><td colspan="6" class="empty">No host tokens yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" id="payCard">
+          <div class="card-h"><h3>Get paid</h3><span class="badge">Paid in USDG</span></div>
+          <label class="field" for="payAmt">Amount
+            <span class="money"><span aria-hidden="true">$</span><input id="payAmt" inputmode="decimal" autocomplete="off" aria-describedby="payRules"><em>USDG</em></span>
+          </label>
+          <div id="payWhy"></div>
+          <button class="btn btn-primary btn-wide" type="button" id="payGo" style="margin-top:12px">Request payout</button>
+          <ul class="notes" id="payRules">
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>Payouts are made by hand. Request one here, then email <a href="mailto:contact@watt.locker">contact@watt.locker</a> with the request's id: that email is how the operator hears of it. The operator reviews it, sends it and records the transfer.</span></li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>Paid to the wallet you are signed in with, <span class="mono addr" id="payAddr"></span>, and to nothing else. WATT pays the network fee.</span></li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span id="payMin">At least $20 at a time, and one request at a time.</span></li>
+          </ul>
+          <div id="payNote" style="margin-top:14px"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h3>Where your earnings are</h3></div>
+          <dl class="rows" style="margin-top:0">
+            <div><dt>Owed to you</dt><dd id="heOwed">—</dd></div>
+            <div><dt>Still maturing</dt><dd id="heMaturing">—</dd></div>
+            <div><dt>Held for a dispute</dt><dd id="heHeld">—</dd></div>
+            <div><dt>Requested, waiting for the operator</dt><dd id="heRequested">—</dd></div>
+            <div><dt>Payable now</dt><dd id="hePayable">—</dd></div>
+            <div><dt>Approved, being sent</dt><dd id="heInFlight">—</dd></div>
+            <div><dt>Paid to your wallet</dt><dd id="hePaid">—</dd></div>
+          </dl>
+          <p class="tiny" style="margin-top:12px" id="heHow">You earn <span id="heShare">your share</span> of what the customer is charged for each second WATT confirmed your machine was serving: a heartbeat from your agent and WATT's own check of the rental's SSH port, both. Nothing for idle time, for checks, or for time WATT could not confirm. Earnings on a rental become payable 7 days after they were earned and 96 hours after the rental ended, once a customer can no longer dispute it.</p>
+        </div>
+      </div>
+
+      <div class="card flush">
+        <div class="card-h"><h3>Rentals on your GPUs</h3><span class="tiny">The latest hundred. Never who the customer is.</span></div>
+        <div class="tbl-scroll">
+          <table class="tbl stack">
+            <thead><tr><th>GPU</th><th>Started</th><th>Ended</th><th class="num">Billed</th><th class="num">Customer charged</th><th class="num">Your share</th><th>Payable</th></tr></thead>
+            <tbody id="hostRentals"><tr><td colspan="7" class="empty">No rentals yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card flush">
+        <div class="card-h"><h3>Payout requests</h3></div>
+        <div class="tbl-scroll">
+          <table class="tbl stack">
+            <thead><tr><th>Requested</th><th class="num">Amount</th><th>Status</th><th>Decided</th><th class="act"><span class="vh">Actions</span></th></tr></thead>
+            <tbody id="hostPayouts"><tr><td colspan="5" class="empty">No payout requests yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <span>WATT · GPUs by the second · <a href="mailto:contact@watt.locker">contact@watt.locker</a> · <a href="/live">Live numbers</a> · <a href="https://www.watt.locker/terms/" target="_blank" rel="noopener">Terms</a></span>
+    <span id="footVer"></span>
+  </div>
+</footer>
+
+<!-- ═══ DIALOGS ══════════════════════════════════════════════════════════════ -->
+<dialog id="connectDlg" aria-labelledby="connectTitle">
+  <form method="dialog" class="dlg">
+    <div class="dlg-h"><h2 id="connectTitle">Connect a wallet</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-b">
+      <div class="wallets" id="walletList"></div>
+      <p class="tiny">Signing in asks for a signature on a short message. It moves no funds and costs no gas.</p>
+      <div id="connectNote"></div>
+    </div>
+  </form>
+</dialog>
+
+<!-- A dialog rather than a box under the machines table, where a long table would push
+     it below the fold. -->
+<dialog id="accessDlg" aria-labelledby="accessTitle">
+  <form method="dialog" class="dlg">
+    <div class="dlg-h"><h2 id="accessTitle">Connect to your machine</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-b"><div id="accessBox"></div></div>
+    <div class="dlg-f"><button class="btn btn-secondary" value="cancel">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="rentDlg" aria-labelledby="rentTitle">
+  <form method="dialog" class="dlg">
+    <div class="dlg-h"><h2 id="rentTitle">Rent a GPU</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-b">
+      <div class="sum">
+        <div><span>Rate</span><b id="rentRate">—</b></div>
+        <div><span>Billed</span><b>Per second</b></div>
+        <div><span>Reserved at start</span><b id="rentHold">—</b></div>
+      </div>
+      <p class="tiny" style="margin-top:-6px">We set aside ten minutes of runtime, never less than $0.06, when the machine starts. You pay only for the seconds it runs, and what is left of the reserve comes back when you stop.</p>
+      <!-- Shown only for a type the community network has offered here. Unticked, nothing
+           about renting changes: a request that does not ask for community hosting never
+           lands on a host's GPU. -->
+      <div id="rentWhere" hidden>
+        <div class="sec-t" id="rentWhereT">Where it runs</div>
+        <div class="where" role="radiogroup" aria-labelledby="rentWhereT">
+          <label class="chk"><input type="radio" name="hosting" value="supplier" id="rentSupplier" checked> From a machine supplier</label>
+          <label class="chk"><input type="radio" name="hosting" value="community" id="rentCommunity"> Community hosted, on a computer owned by an individual host</label>
+        </div>
+      </div>
+      <div class="callout warn" id="communityNotice" hidden>
+        <!-- §16 notice -->
+        <p><strong>This machine is community hosted.</strong> It runs on a computer owned and controlled by an individual host who has installed WATT's software on it.</p>
+        <p>The host has full control of that computer. While you use it, and afterwards, the host can technically read, copy or change anything on it: your files, your code, your data, what you type and the results you get. WATT cannot prevent that and cannot detect it.</p>
+        <p>WATT checks from outside that the machine can be reached when it is listed. Software the host runs checks the machine before each rental; the host could alter it. WATT does not and cannot check what the host does with the machine.</p>
+        <p>You connect straight to the host's internet address, so the host can see your IP address and the public key you connect with.</p>
+        <p>Do not use a community-hosted machine for confidential work, personal data about other people, secrets you cannot change afterwards, or results that must not be tampered with.</p>
+        <p>You pay the same rate as for any machine of this type. If the host's machine stops answering, your rental ends and you pay only up to the last moment WATT could confirm it was working.</p>
+        <label class="chk"><input type="checkbox" id="communityAck"> I understand that the host controls this machine and can see what I do on it.</label>
+        <!-- /§16 notice -->
+      </div>
+      <div>
+        <div class="sec-t">SSH key</div>
+        <div id="rentKeys"></div>
+        <div id="rentKeyDrop"></div>
+      </div>
+      <div id="rentOpts">
+        <div class="sec-t">Options</div>
+        <label class="chk"><input type="checkbox" id="nb"> Also open a notebook in the browser</label>
+      </div>
+      <div id="rentNote"></div>
+    </div>
+    <div class="dlg-f">
+      <button class="btn btn-secondary" value="cancel">Cancel</button>
+      <button class="btn btn-primary" type="button" id="rent">Start machine</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- For the one action on the Host tab that ends somebody's rental: revoking a token. -->
+<dialog id="confirmDlg" aria-labelledby="confirmTitle">
+  <form method="dialog" class="dlg">
+    <div class="dlg-h"><h2 id="confirmTitle">Are you sure?</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-b"><div id="confirmBody"></div></div>
+    <div class="dlg-f">
+      <button class="btn btn-secondary" value="cancel">Cancel</button>
+      <button class="btn btn-danger" type="button" id="confirmGo">Confirm</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="importmap">
+{
+  "imports": { "@noble/": "/vendor/@noble/" }
+}
+</script>
+<script type="module">
+/* Served by this API from its own node_modules, not from a CDN: a page that signs with a
+   wallet should not load that code from a third party, and this way the browser runs
+   the same version the server does. */
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/* ------------------------------------------------------------------ *
+ * The developer log: every request, kept out of the way.             *
+ * ------------------------------------------------------------------ */
+const logEl = $('#log');
+let lines = [];
+function log(msg, cls) {
+  const line = esc(msg);
+  lines.push(cls ? `<span class="${cls}">${line}</span>` : line);
+  if (lines.length > 200) lines = lines.slice(-200);
+  logEl.innerHTML = lines.join('\n');
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+/* ------------------------------------------------------------------ *
+ * Money, time and names, formatted for display.                      *
+ * Integer arithmetic only.                                           *
+ * ------------------------------------------------------------------ */
+const usd = (uc) => {
+  if (uc === null || uc === undefined) return '—';
+  const s = String(Math.abs(uc)).padStart(7, '0');
+  return (uc < 0 ? '-' : '') + '$' + s.slice(0, -6).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + s.slice(-6, -2);
+};
+const ceilDiv = (a, b) => (a + b - 1 - ((a + b - 1) % b)) / b;
+/* The start hold, as `src/ledger/holds.ts` computes it: ten minutes at the rate, never
+   less than $0.06. Shown so nobody is surprised by it; the server decides. */
+const holdFor = (rateUcPerHour) => Math.max(60_000, ceilDiv(rateUcPerHour * 600, 3600));
+const MIN_DEPOSIT_UC = 5_000_000;
+const MAX_DEPOSIT_UC = 1_000_000_000;
+
+/* Dollars typed by a person, to micro-credits, by the digits: "20.5" is 20,500,000 and
+   no float ever holds it. Null for anything that is not a plain amount. */
+function dollarsToUc(text) {
+  const m = /^\s*\$?\s*(\d{1,7})(?:\.(\d{0,6}))?\s*$/.exec(String(text ?? '').replace(/,/g, ''));
+  if (!m) return null;
+  return Number(m[1]) * 1_000_000 + Number((m[2] ?? '').padEnd(6, '0'));
+}
+
+const dur = (s) => {
+  if (s === null || s === undefined) return '—';
+  if (s < 60) return `${s}s`;
+  const mins = (s - (s % 60)) / 60;
+  if (mins < 60) return `${mins}m ${s % 60}s`;
+  const hrs = (mins - (mins % 60)) / 60;
+  if (hrs < 48) return `${hrs}h ${mins % 60}m`;
+  const days = (hrs - (hrs % 24)) / 24;
+  return `${days}d ${hrs % 24}h`;
+};
+const ago = (ms) => {
+  const s = Math.max(0, (Date.now() - ms - ((Date.now() - ms) % 1000)) / 1000);
+  if (s < 60) return `${s}s ago`;
+  const m = (s - (s % 60)) / 60;
+  return m < 60 ? `${m} min ago` : `${(m - (m % 60)) / 60} h ago`;
+};
+const DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const when = (iso) => {
+  const t = Date.parse(iso ?? '');
+  return Number.isNaN(t) ? '—' : DATE.format(new Date(t));
+};
+const short = (a) => (typeof a === 'string' && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : String(a ?? ''));
+const gpuName = (m) => esc(m.display_name ?? m.slug);
+
+/* ------------------------------------------------------------------ *
+ * The API.                                                            *
+ * ------------------------------------------------------------------ */
+async function api(method, path, { token, body } = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  if (method !== 'GET') headers['idempotency-key'] = crypto.randomUUID();
+  let res;
+  try {
+    res = await fetch(path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  } catch {
+    log(`${method} ${path}  network error`, 'bad');
+    return { status: 0, body: null };
+  }
+  const raw = await res.text();
+  let parsed; try { parsed = JSON.parse(raw); } catch { parsed = raw; }
+  const cls = res.ok ? 'ok' : (res.status < 500 ? 'warn' : 'bad');
+  log(`${method} ${path}  ${res.status}`, cls);
+  if (!res.ok && parsed?.error) log(`   ${parsed.error.code} — ${parsed.error.message}`, 'muted');
+  /* A session that has expired answers 401 to everything. Sign out once, rather than
+     leaving a page that looks signed in and refuses every button. */
+  if (res.status === 401 && token && state.token === token) resetSession('Your session ended. Connect your wallet to sign in again.');
+  return { status: res.status, body: parsed };
+}
+
+const state = { token: null, address: null, walletId: null, provider: null, providerName: null, balance: null, receipts: [], deposits: [] };
+const gpu = { keys: [], machines: [], instances: [], timer: null, ticks: 0 };
+const SESSION_KEY = 'watt-session';
+
+function toast(msg, bad) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (bad ? ' bad' : '');
+  el.textContent = msg;
+  $('#toasts').append(el);
+  setTimeout(() => el.remove(), 5200);
+}
+const note = (sel, msg) => { $(sel).innerHTML = msg; };
+const callout = (cls, html) => `<div class="callout ${cls}">${html}</div>`;
+
+/* ------------------------------------------------------------------ *
+ * Health.                                                             *
+ * ------------------------------------------------------------------ */
+async function health() {
+  const pill = $('#status');
+  try {
+    const body = await (await fetch('/v1/health')).json();
+    const up = body.status === 'ok';
+    pill.className = 'health ' + (up ? 'ok' : 'bad');
+    pill.lastElementChild.textContent = up ? 'API online' : 'API ' + body.status;
+    $('#footVer').textContent = 'API v' + body.version;
+  } catch {
+    pill.className = 'health bad';
+    pill.lastElementChild.textContent = 'API unreachable';
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Theme.                                                              *
+ * ------------------------------------------------------------------ */
+const root = document.documentElement;
+const dark = () => root.getAttribute('data-theme') === 'dark'
+  || (root.getAttribute('data-theme') !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+function paintThemeLabel() { $('#tt').setAttribute('aria-label', dark() ? 'Switch to the light theme' : 'Switch to the dark theme'); }
+$('#tt').addEventListener('click', () => {
+  const next = dark() ? 'light' : 'dark';
+  root.setAttribute('data-theme', next);
+  try { localStorage.setItem('watt-theme', next); } catch { /* the choice lasts this visit */ }
+  paintThemeLabel();
+});
+paintThemeLabel();
+
+/* ------------------------------------------------------------------ *
+ * Tabs, by the hash, so a reload stays where it was.                  *
+ * ------------------------------------------------------------------ */
+const TABS = ['overview', 'gpus', 'billing', 'keys', 'api', 'host'];
+function route() {
+  const wanted = location.hash.slice(1);
+  const tab = TABS.includes(wanted) ? wanted : 'overview';
+  for (const t of TABS) $(`#view-${t}`).hidden = t !== tab;
+  for (const a of $$('.tabs a')) {
+    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  /* On a phone the tab row scrolls, and Host, the last tab, starts out of sight. */
+  const nav = $('.tabs');
+  const current = nav.querySelector('[aria-current="page"]');
+  if (current) {
+    const box = nav.getBoundingClientRect();
+    const r = current.getBoundingClientRect();
+    if (r.right > box.right) nav.scrollLeft += r.right - box.right + 16;
+    else if (r.left < box.left) nav.scrollLeft -= box.left - r.left + 16;
+  }
+  if (tab === 'billing' && state.token) loadDeposits();
+  if (tab === 'api' && state.token) loadApiKeys();
+  if (tab === 'host' && state.token) loadHost();
+  if (tab !== 'host') pollHost();
+}
+window.addEventListener('hashchange', () => { route(); window.scrollTo({ top: 0 }); });
+
+/* ------------------------------------------------------------------ *
+ * Signing in.                                                         *
+ * ------------------------------------------------------------------ */
+
+/**
+ * The half of signing in that does not care which wallet the signature came from.
+ *
+ * `POST /v1/auth/verify` takes a nonce and a signature and recovers the address itself,
+ * so every wallet is the same request. What differs is only who is asked to sign.
+ */
+async function finishSignIn(address, sign) {
+  const n = await api('POST', '/v1/auth/nonce', { body: { address } });
+  if (n.status !== 201) throw new Error(n.body?.error?.message ?? 'the server would not issue a sign-in message');
+
+  const signature = await sign(n.body.statement);
+
+  const v = await api('POST', '/v1/auth/verify', { body: { nonce: n.body.nonce, signature } });
+  if (v.status !== 201) {
+    /* The server recovered a different address than the one the nonce was issued for.
+     * With a wallet that means it signed as a different account than the one it
+     * reported, which is what happens when somebody switches accounts mid-flow. */
+    throw new Error(v.body?.error?.message ?? 'the server rejected the signature');
+  }
+  state.token = v.body.session_token;
+  state.address = v.body.wallet.address ?? address;
+  state.walletId = v.body.wallet.id;
+  saveSession();
+  log('signed in — the server verified that signature against the address', 'ok');
+  await onSignedIn();
+}
+
+/**
+ * Phantom's EVM provider, if the browser has one.
+ *
+ * Phantom injects at `window.phantom.ethereum`, and also takes over `window.ethereum`
+ * when it is the default wallet — in which case it sets `isPhantom`. Both are checked,
+ * because which one exists depends on what else the person has installed.
+ */
+function phantomProvider() {
+  const injected = globalThis.phantom?.ethereum;
+  if (injected !== undefined && injected !== null) return injected;
+  const fallback = globalThis.ethereum;
+  if (fallback?.isPhantom === true) return fallback;
+  return null;
+}
+
+/* Every other wallet, as EIP-6963 announces them, so a person with three wallets
+   installed chooses one instead of getting whichever won the race for window.ethereum. */
+const announced = new Map();
+window.addEventListener('eip6963:announceProvider', (event) => {
+  const detail = event.detail;
+  if (!detail?.info?.uuid || !detail.provider) return;
+  announced.set(detail.info.uuid, detail);
+  if ($('#connectDlg').open) paintWallets();
+});
+window.dispatchEvent(new Event('eip6963:requestProvider'));
+
+function otherWallets() {
+  const phantom = phantomProvider();
+  const list = [...announced.values()]
+    .filter((d) => d.provider !== phantom && d.provider?.isPhantom !== true && d.info.rdns !== 'app.phantom')
+    .map((d) => ({ name: d.info.name, icon: d.info.icon, provider: d.provider }));
+  const legacy = globalThis.ethereum;
+  if (list.length === 0 && legacy && legacy !== phantom && legacy.isPhantom !== true) {
+    list.push({ name: legacy.isMetaMask ? 'MetaMask' : 'Browser wallet', icon: null, provider: legacy });
+  }
+  return list;
+}
+
+async function signInWith(provider, name) {
+  const accounts = await provider.request({ method: 'eth_requestAccounts' });
+  const address = accounts?.[0];
+  if (typeof address !== 'string') throw new Error(`${name} returned no account`);
+  log(`${name} connected: ${address}`, 'm');
+
+  /* Onto Robinhood Chain before anything is signed. A wallet that reads the sign-in
+     message as EIP-4361 compares its Chain ID with the network the site is connected
+     on, and Phantom refuses to even show the request when they differ ("the chain ID
+     does not match the chain ID provided for verification"). Deposits happen on this
+     chain anyway, so the switch is asked for once, here. Phantom's refusal to switch
+     means the network is off in its settings, which the person has to fix; another
+     wallet that cannot switch may not check the chain at all, so it is asked to sign
+     regardless and the server decides. */
+  try {
+    await ensureRobinhoodChain(provider);
+  } catch (e) {
+    if (e?.code === 4001 || provider === phantomProvider() || provider?.isPhantom === true) throw e;
+    log(`${name} did not switch to Robinhood Chain (${e?.message ?? e}); asking it to sign anyway`, 'muted');
+  }
+
+  await finishSignIn(address, async (statement) => {
+    /* `personal_sign` does the EIP-191 wrapping itself — the prefix and the byte
+     * length — which is why every wallet's signature comes out the same shape. The
+     * message goes as hex because a wallet shows a raw string as hex anyway and the
+     * encoding is then ours rather than theirs. */
+    const hex = '0x' + bytesToHex(utf8ToBytes(statement));
+    const signed = await provider.request({ method: 'personal_sign', params: [hex, address] });
+    if (typeof signed !== 'string') throw new Error(`${name} returned no signature`);
+    return signed;
+  });
+  state.provider = provider;
+  state.providerName = name;
+  watchAccounts(provider);
+}
+
+async function connect(provider, name) {
+  note('#connectNote', '');
+  try {
+    await signInWith(provider, name);
+    if ($('#connectDlg').open) $('#connectDlg').close();
+    toast(`Signed in as ${short(state.address)}`);
+  } catch (e) {
+    /* 4001 is the EIP-1193 code for "the person said no", which is not an error worth
+     * showing as one. */
+    const rejected = e?.code === 4001;
+    const msg = rejected ? `You declined the request in ${name}.` : `${name} could not sign in: ${e?.message ?? e}`;
+    log(msg, rejected ? 'muted' : 'bad');
+    if ($('#connectDlg').open) note('#connectNote', callout(rejected ? '' : 'err', esc(msg)));
+    else toast(msg, !rejected);
+  }
+}
+
+const WALLET_ICON = '<span class="wi" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4h-12A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/><path d="M14 9.5h6.5v5H14a2.5 2.5 0 0 1 0-5z"/></svg></span>';
+const PHANTOM_ICON = '<span class="wi" aria-hidden="true" style="background:#AB9FF2;color:#fff"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M4 13.2C4 8.1 7.6 4 12.3 4 16.8 4 20 7.5 20 11.9c0 4.6-2.6 8.1-4.3 8.1-1 0-1.2-1.2-2.3-1.2s-1.6 1.2-2.6 1.2c-1 0-1.3-1.2-2.4-1.2-1 0-1.4 1.2-2.4 1.2C4.6 20 4 16.6 4 13.2Zm8.6-2.4c0 .8.4 1.3.9 1.3s.9-.5.9-1.3-.4-1.3-.9-1.3-.9.5-.9 1.3Zm3 0c0 .8.4 1.3.9 1.3s.9-.5.9-1.3-.4-1.3-.9-1.3-.9.5-.9 1.3Z"/></svg></span>';
+
+function paintWallets() {
+  const phantom = phantomProvider();
+  const rows = [];
+  rows.push(phantom
+    ? `<button class="wallet" type="button" data-wallet="phantom">${PHANTOM_ICON}Phantom<span class="tag">Detected</span></button>`
+    : `<a class="wallet" href="https://phantom.com/download" target="_blank" rel="noopener">${PHANTOM_ICON}Phantom<span class="tag">Get it</span></a>`);
+  otherWallets().forEach((w, i) => {
+    const icon = typeof w.icon === 'string' && w.icon.startsWith('data:image/') ? `<img src="${esc(w.icon)}" alt="">` : WALLET_ICON;
+    rows.push(`<button class="wallet" type="button" data-wallet="${i}">${icon}${esc(w.name)}<span class="tag">Detected</span></button>`);
+  });
+  $('#walletList').innerHTML = rows.join('');
+}
+
+function openConnect() {
+  note('#connectNote', '');
+  paintWallets();
+  $('#connectDlg').showModal();
+}
+
+$('#walletList').addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-wallet]');
+  if (!button) return;
+  const which = button.dataset.wallet;
+  if (which === 'phantom') { const p = phantomProvider(); if (p) connect(p, 'Phantom'); return; }
+  const w = otherWallets()[Number(which)];
+  if (w) connect(w.provider, w.name);
+});
+
+document.addEventListener('click', (e) => {
+  const trigger = e.target.closest('[data-connect]');
+  if (!trigger) return;
+  if (trigger.dataset.connect === 'phantom') {
+    const p = phantomProvider();
+    if (p) connect(p, 'Phantom');
+    else { openConnect(); note('#connectNote', callout('', 'Phantom is not installed in this browser. <a href="https://phantom.com/download" target="_blank" rel="noopener">Get Phantom</a>, reload this page, or pick another wallet above.')); }
+    return;
+  }
+  openConnect();
+});
+$('#connectTop').addEventListener('click', openConnect);
+
+/* A wallet that switches accounts would otherwise keep acting as the old one here. */
+const watched = new WeakSet();
+function watchAccounts(provider) {
+  if (!provider?.on || watched.has(provider)) return;
+  watched.add(provider);
+  provider.on('accountsChanged', (accounts) => {
+    if (!state.token || state.provider !== provider) return;
+    const next = String(accounts?.[0] ?? '').toLowerCase();
+    if (next !== String(state.address).toLowerCase()) signOut('Your wallet switched accounts, so you were signed out. Connect again to continue.');
+  });
+}
+
+function saveSession() {
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token: state.token, address: state.address })); } catch { /* a reload signs out */ }
+}
+
+/* Only for this tab, and checked against the server before it is believed. */
+async function restoreSession() {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null'); } catch { saved = null; }
+  if (!saved?.token) return false;
+  const me = await api('GET', '/v1/me', { token: saved.token });
+  if (me.status !== 200) {
+    try { sessionStorage.removeItem(SESSION_KEY); } catch { /* nothing to clear */ }
+    return false;
+  }
+  state.token = saved.token;
+  state.address = me.body.wallet.address;
+  state.walletId = me.body.wallet.id;
+  await onSignedIn();
+  return true;
+}
+
+function resetSession(message) {
+  state.token = null; state.address = null; state.walletId = null; state.provider = null;
+  state.balance = null; state.receipts = []; state.deposits = [];
+  gpu.keys = []; gpu.instances = [];
+  if (gpu.timer !== null) { clearInterval(gpu.timer); gpu.timer = null; }
+  forgetHost();
+  try { sessionStorage.removeItem(SESSION_KEY); } catch { /* nothing to clear */ }
+  $('#acctMenu').hidden = true;
+  paintAuth();
+  paintMachines();
+  if (message) toast(message);
+}
+
+async function signOut(message) {
+  const token = state.token;
+  resetSession(message);
+  if (token) await api('POST', '/v1/auth/logout', { token });
+}
+
+function paintAuth() {
+  const signedIn = Boolean(state.token);
+  for (const el of $$('[data-auth="in"]')) el.hidden = !signedIn;
+  for (const el of $$('[data-auth="out"]')) el.hidden = signedIn;
+  $('#acctAddr').textContent = signedIn ? short(state.address) : '';
+  $('#acctFull').textContent = state.address ?? '';
+  paintHost();
+}
+
+async function onSignedIn() {
+  paintAuth();
+  paintMachines();
+  await Promise.all([loadBalance(), loadReceipts(), loadKeys(), loadInstances(), loadTier()]);
+  route();
+  /* A transfer this wallet sent that the server was never shown, from a closed tab or
+     a dropped request. Not awaited: it can take minutes and the page is usable meanwhile. */
+  if (pendingDeposits().length > 0) {
+    void resumePendingDeposits().catch((e) => log(`resuming a deposit failed: ${e?.message ?? e}`, 'bad'));
+  }
+}
+
+/* the account menu */
+$('#acctBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const menu = $('#acctMenu');
+  menu.hidden = !menu.hidden;
+  $('#acctBtn').setAttribute('aria-expanded', String(!menu.hidden));
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.acct')) { $('#acctMenu').hidden = true; $('#acctBtn').setAttribute('aria-expanded', 'false'); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#acctMenu').hidden = true; });
+$('#copyAddr').addEventListener('click', () => {
+  navigator.clipboard?.writeText(state.address ?? '');
+  $('#acctMenu').hidden = true;
+  toast('Address copied');
+});
+$('#signOut').addEventListener('click', () => signOut('Signed out.'));
+
+/* ------------------------------------------------------------------ *
+ * Balance and receipts.                                               *
+ * ------------------------------------------------------------------ */
+async function loadBalance() {
+  if (!state.token) return;
+  const bal = await api('GET', '/v1/balance', { token: state.token });
+  if (bal.status !== 200) return;
+  state.balance = bal.body;
+  paintBalance();
+}
+
+/* What holding $WATT gives this wallet: read from the chain by the server, for the
+   address signed in with. Nothing is sent and nothing is locked. */
+async function loadTier() {
+  if (!state.token) return;
+  const reply = await api('GET', '/v1/token', { token: state.token });
+  if (reply.status !== 200) return;
+  state.tier = reply.body;
+  paintTier();
+}
+
+function machineLimit() {
+  return state.tier?.machine_limit ?? 1;
+}
+
+function paintTier() {
+  const t = state.tier;
+  const card = $('#tierCard');
+  if (!t || !t.enabled) { card.hidden = true; return; }
+  card.hidden = false;
+  const tokens = (n) => Number(n).toLocaleString('en-US');
+  $('#tBal').textContent = t.balance_tokens === null ? '—' : tokens(t.balance_tokens);
+  $('#tSub').textContent = t.balance_tokens === null
+    ? 'The chain could not be read just now. One machine at a time until it can.'
+    : t.tier === null
+      ? 'No tier yet. One machine at a time.'
+      : `${t.tier} tier · up to ${t.machine_limit} machines at once`;
+  $('#tSteps').innerHTML = t.tiers.map((step) =>
+    `<div class="tier-step${step.name === t.tier ? ' on' : ''}"><b>${esc(step.name)}</b>${esc(tokens(step.min_tokens))} $WATT · ${step.machine_limit} machines at once</div>`).join('');
+}
+
+function paintBalance() {
+  const b = state.balance;
+  if (!b) return;
+  $('#sBal').textContent = usd(b.balance_uc);
+  $('#sBalSub').textContent = b.granted_uc > 0 ? `${usd(b.granted_uc)} of it is promotional credit` : 'Ready to spend';
+  $('#sAvail').textContent = usd(b.available_uc);
+  $('#sAvailSub').textContent = b.held_uc > 0 ? `${usd(b.held_uc)} reserved for your machine` : 'Nothing reserved right now';
+  $('#bBal').textContent = usd(b.balance_uc);
+  $('#bAvail').textContent = usd(b.available_uc);
+  $('#bHeld').textContent = usd(b.held_uc);
+  $('#bRefund').textContent = usd(b.refundable_uc);
+  $('#bGrant').textContent = usd(b.granted_uc);
+  if ($('#rentDlg').open) checkRentReady();
+}
+
+const RECEIPT_KIND = { machine: 'GPU time', output: 'Output', deposit: 'Deposit', payout: 'Withdrawal', refund: 'Refund', grant: 'Promotional credit', adjustment: 'Adjustment' };
+const RECEIPT_STATE = { open: ['Open', 'wait'], final: ['Final', ''], sealed: ['Sealed', 'up'] };
+
+async function loadReceipts() {
+  if (!state.token) return;
+  const rec = await api('GET', '/v1/receipts', { token: state.token });
+  if (rec.status !== 200) return;
+  state.receipts = rec.body?.data ?? [];
+  paintReceipts();
+}
+
+function receiptAmount(r) {
+  const credit = r.direction === 'credit_user';
+  return `<span class="${credit ? 'ok' : ''}">${credit ? '+' : '−'}${usd(r.amount_uc)}</span>`;
+}
+
+function paintReceipts() {
+  const rows = state.receipts;
+  $('#receipts').innerHTML = rows.length === 0
+    ? '<tr><td colspan="4" class="empty">No receipts yet.</td></tr>'
+    : rows.map((r) => {
+        const [label, cls] = RECEIPT_STATE[r.state] ?? [r.state, ''];
+        /* A machine bills one receipt per hour it ran, so the machine is named on it. */
+        const what = r.ref?.type === 'instance' ? `<span class="sub">${esc(short(r.ref.id))}</span>` : '';
+        return `<tr>
+          <td data-label="Date">${esc(when(r.opened_at))}</td>
+          <td data-label="What">${esc(RECEIPT_KIND[r.kind] ?? r.kind)}${what}</td>
+          <td data-label="Status"><span class="pill ${cls}">${esc(label)}</span></td>
+          <td class="num" data-label="Amount">${receiptAmount(r)}</td></tr>`;
+      }).join('');
+
+  $('#ovActivity').innerHTML = rows.length === 0
+    ? '<tr><td class="empty">Nothing yet. Charges, deposits and credits show up here.</td></tr>'
+    : rows.slice(0, 5).map((r) => `<tr>
+        <td>${esc(RECEIPT_KIND[r.kind] ?? r.kind)}<span class="sub">${esc(when(r.opened_at))}</span></td>
+        <td class="num">${receiptAmount(r)}</td></tr>`).join('');
+
+  /* What the first page of receipts shows for the last seven days. A very busy wallet
+     can have more than one page in a week, so this is marked as "at least" then. */
+  const since = Date.now() - 7 * 86_400_000;
+  let spent = 0;
+  for (const r of rows) {
+    if (r.direction === 'debit_user' && Date.parse(r.opened_at) >= since) spent += r.amount_uc;
+  }
+  $('#sSpent').textContent = usd(spent);
+  $('#sSpentSub').textContent = rows.length === 0 ? 'No charges yet' : 'GPU time and anything else charged';
+}
+
+/* ------------------------------------------------------------------ *
+ * Renting a machine.                                                 *
+ * ------------------------------------------------------------------ */
+const RUNNING_STATES = new Set(['requested', 'provisioning', 'starting', 'running']);
+const MOVING_STATES = new Set([...RUNNING_STATES, 'stopping']);
+const STATE_LABEL = { requested: 'Requested', provisioning: 'Preparing', starting: 'Starting', running: 'Running', stopping: 'Stopping', stopped: 'Stopped', failed: 'Failed' };
+const STATE_PILL = { requested: 'wait', provisioning: 'wait', starting: 'wait', running: 'up', stopping: 'wait', stopped: '', failed: 'down' };
+
+/* Codes, never messages: the contract says clients switch on the code. These are the
+   codes a person renting a machine can meet. Anything else falls through to the
+   server's own message. */
+const RENT_TROUBLE = {
+  ssh_key_required: 'Add a key first. A machine you cannot get into is a machine you pay for and cannot use.',
+  machine_auto_no_fit: 'Nothing with 24 GB or more is free right now. Pick a GPU from the list.',
+  machine_unavailable: 'That GPU has nothing free this minute. Try another one.',
+  machine_class_unknown: 'That GPU is not in the catalog any more. Reload the page.',
+  insufficient_balance: 'Not enough balance to cover the reserve for this machine. Add funds first.',
+  instance_limit_reached: 'You already have a machine. Stop it before starting another.',
+  spend_cap_exceeded: 'This would go past the spending cap on your key.',
+  dependency_unavailable: 'Renting is paused for a moment. Try again in a minute.',
+  /* Community hosting (docs/marketplace.md D-10, D-15, D-21). This page always sends the
+     version of the notice it showed, so the first one means that notice is out of date. */
+  community_notice_required: 'The notice for community-hosted machines has changed since this page loaded. Reload the page and read it again.',
+  promotional_credit_not_accepted: 'Promotional credit cannot pay for a community-hosted machine. Nothing was charged.',
+  community_invite_required: 'Community-hosted machines are invite-only for now.',
+};
+
+const AUTO = '\u0000auto';
+let rentTarget = null;
+/* Where the machine in the rent dialog runs. `supplier` unless the customer chose a
+   community-hosted offer, and a supplier request never says `hosting` at all. */
+let rentHosting = 'supplier';
+/* The version of the community-hosted notice written into the rent dialog below. The
+   request names the version of the text the customer was shown, so a notice changed on
+   the server without this page is refused rather than acknowledged unread. Held equal to
+   the server's by src/api/pages.test.ts. */
+const COMMUNITY_NOTICE_VERSION = '2026-12-01';
+
+/* --- the key pair, made in this tab --------------------------------- *
+ * The browser keeps the private half and hands it to you as a file. We
+ * send the public half and nothing else, so there is no moment where this
+ * server could have kept a copy of the thing that opens your machine.
+ * Verified against OpenSSH: the public half this derives is byte-identical
+ * to what `ssh-keygen -y` derives from the same downloaded file.
+ * -------------------------------------------------------------------- */
+const b64 = (bytes) => {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+};
+
+function sshField(bytes) {
+  const out = new Uint8Array(4 + bytes.length);
+  new DataView(out.buffer).setUint32(0, bytes.length, false);
+  out.set(bytes, 4);
+  return out;
+}
+
+function joinBytes(parts) {
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+async function makeKeyHere() {
+  const enc = new TextEncoder();
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const priv = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+  const point = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  const blob = joinBytes([sshField(enc.encode('ecdsa-sha2-nistp256')), sshField(enc.encode('nistp256')), sshField(point)]);
+  const pem = `-----BEGIN PRIVATE KEY-----\n${b64(priv).replace(/(.{64})/g, '$1\n')}\n-----END PRIVATE KEY-----\n`;
+  return { pub: `ecdsa-sha2-nistp256 ${b64(blob)} watt-browser`, pem };
+}
+
+function offerPrivateKey(pem, target) {
+  const url = URL.createObjectURL(new Blob([pem], { type: 'application/x-pem-file' }));
+  note(target, callout('warn', `
+    <strong>Download your private key now. It is the only copy.</strong><br>
+    This browser made the pair and sent us the public half. Nobody else has the private
+    half, which also means nobody can get it back for you.
+    <div class="row">
+      <a class="btn btn-primary btn-sm" href="${url}" download="watt-key.pem">Download watt-key.pem</a>
+      <span class="mono tiny">then: chmod 600 watt-key.pem</span>
+    </div>`));
+}
+
+async function addKey(pub, label, noteTarget) {
+  const { status, body } = await api('POST', '/v1/ssh-keys', { token: state.token, body: { label, public_key: pub } });
+  if (status === 201) {
+    log(`key ${body.fingerprint} added`, 'ok');
+    toast('SSH key added');
+    await loadKeys();
+    return true;
+  }
+  const code = body?.error?.code;
+  const why = code === 'ssh_key_invalid' ? 'That is not a key this accepts. It wants a full public key line, like the contents of id_ed25519.pub.'
+    : code === 'ssh_key_duplicate' ? 'That key is already on this wallet.'
+    : code === 'ssh_key_limit_reached' ? 'Ten keys is the limit. Remove one first.'
+    : (body?.error?.message ?? 'the key was refused');
+  note(noteTarget, `<span class="bad">${esc(why)}</span>`);
+  return false;
+}
+
+async function generateKey(button, noteTarget, dropTarget) {
+  button.disabled = true;
+  try {
+    const { pub, pem } = await makeKeyHere();
+    if (await addKey(pub, 'made in the browser', noteTarget)) offerPrivateKey(pem, dropTarget);
+  } catch (err) {
+    note(noteTarget, `<span class="bad">This browser would not make a key: ${esc(err?.message ?? err)}</span>`);
+  }
+  button.disabled = false;
+}
+
+async function loadKeys() {
+  if (!state.token) return;
+  const { status, body } = await api('GET', '/v1/ssh-keys', { token: state.token });
+  if (status !== 200) return;
+  gpu.keys = body.data ?? [];
+  $('#keys').innerHTML = gpu.keys.length === 0
+    ? '<tr><td colspan="4" class="empty">No keys on this wallet yet.</td></tr>'
+    : gpu.keys.map((k) => `<tr>
+        <td class="lead">${esc(k.label)}</td>
+        <td data-label="Type"><span class="badge">${esc(k.algorithm)}</span></td>
+        <td class="mono" data-label="Fingerprint">${esc(k.fingerprint)}</td>
+        <td class="act"><button class="btn btn-danger btn-sm" type="button" data-delkey="${esc(k.id)}">Remove</button></td></tr>`).join('');
+  $('#qaKeys').textContent = gpu.keys.length === 0 ? 'Add one before you rent' : `${gpu.keys.length} on this wallet`;
+  if ($('#rentDlg').open) paintRentKeys();
+}
+
+async function loadMachines() {
+  const { status, body } = await api('GET', '/v1/machines');
+  if (status !== 200) {
+    if (gpu.machines.length === 0) {
+      $('#machines').innerHTML = '<li class="empty">Prices could not be loaded. Try again in a moment.</li>';
+      $('#ovGpus').innerHTML = '<li class="empty">Prices could not be loaded.</li>';
+    }
+    return;
+  }
+  gpu.machines = body.data ?? [];
+  paintMachines();
+}
+
+/* Only "sold out" disables a button. Every other obstacle (no key, not enough balance,
+   a machine already on) is explained in the dialog, because a disabled button cannot say
+   why it is disabled. */
+/* Null, not merely absent: the API says nothing has ever been seen selling this class
+   here, which is "not offered", not "sold out" — a customer can wait for the second. */
+const notOffered = (m) => m.availability_observed_at === null;
+
+/* A type the community network has been seen offering here. Null or absent is "never",
+   which keeps the community list and the dialog's choice off the page while the market
+   is closed (docs/marketplace.md D-21). */
+const communityOffered = (m) => m.community_availability_observed_at !== null && m.community_availability_observed_at !== undefined;
+
+/* One offer: a type from the machine suppliers, or with `hosting: 'community'`, the same
+   type on GPUs people rent out through WATT, badged so nobody mistakes one for the other. */
+function gpuRow(m, { action = true, hosting = 'supplier' } = {}) {
+  const community = hosting === 'community';
+  const free = community ? m.community_available === true : m.available === true;
+  const count = Number.isSafeInteger(m.community_available_count) ? m.community_available_count : 0;
+  const status = community
+    ? (free ? `<span class="pill up">${esc(count)} free</span>` : '<span class="pill">None free</span>')
+    : (free ? '<span class="pill up">Available</span>' : `<span class="pill">${notOffered(m) ? 'Not offered yet' : 'Sold out'}</span>`);
+  const button = !action ? ''
+    : free
+      ? `<button class="btn btn-primary btn-sm" type="button" data-rent="${esc(m.slug)}"${community ? ' data-hosting="community"' : ''}>Rent</button>`
+      : `<button class="btn btn-secondary btn-sm" type="button" disabled>${community ? 'None free' : (notOffered(m) ? 'Not offered' : 'Sold out')}</button>`;
+  return `<li class="gpu${free ? '' : ' off'}">
+    <div class="gpu-main"><div class="gpu-name">${gpuName(m)}${community ? '<span class="badge comm">Community hosted</span>' : ''}</div>
+      <div class="gpu-spec"><span class="m">${esc(m.memory_gb)} GB · </span>${esc(m.vcpus)} vCPU · ${esc(m.ram_gb)} GB RAM · ${esc(m.disk_gb)} GB disk</div></div>
+    <div class="gpu-mem">${esc(m.memory_gb)} GB</div>
+    <div class="gpu-price"><b>${esc(usd(m.rate_uc_per_hour))}/hr</b><span>$${esc(m.rate_uc_per_second_display ?? '')}/s</span></div>
+    <div class="gpu-stat">${status}</div>
+    <div class="gpu-act">${button}</div></li>`;
+}
+
+function paintCommunity() {
+  const offered = gpu.machines.filter(communityOffered);
+  $('#communityCard').hidden = offered.length === 0;
+  $('#communityMachines').innerHTML = offered.map((m) => gpuRow(m, { hosting: 'community' })).join('');
+}
+
+function paintMachines() {
+  const rows = gpu.machines;
+  const head = '<li class="gpu gh" aria-hidden="true"><span>GPU</span><span>Memory</span><span>Price</span><span>Status</span><span></span></li>';
+  $('#machines').innerHTML = head + (rows.length === 0
+    ? '<li class="empty">No GPUs are listed right now.</li>'
+    : rows.map((m) => gpuRow(m)).join(''));
+  paintCommunity();
+
+  const free = rows.filter((m) => m.available);
+  const pick = [...free, ...rows.filter((m) => !m.available)].slice(0, 4);
+  $('#ovGpus').innerHTML = pick.length === 0 ? '<li class="empty">No GPUs are listed right now.</li>' : pick.map((m) => gpuRow(m)).join('');
+
+  /* Over the classes something actually sells, so the headline is a price a customer
+     can be charged rather than the price of a card nobody offers. */
+  const cheapest = rows.filter((m) => !notOffered(m)).reduce((min, m) => (min === null || m.rate_uc_per_hour < min ? m.rate_uc_per_hour : min), null);
+  $('#qaRent').textContent = cheapest === null ? 'Billed per second' : `From ${usd(cheapest)}/hr, billed per second`;
+  $('#autoRent').disabled = free.filter((m) => m.memory_gb >= 24).length === 0;
+  note('#mcEmptyNote', rows.length > 0 && free.length === 0
+    ? 'Every GPU is taken right now. Availability is checked every minute; this page refreshes it on its own.'
+    : 'The rate you start at is locked for the life of the machine. A later price change never touches a machine that is already running.');
+  paintFreshness();
+}
+
+/* When availability was last checked, if the API says. Without it, say nothing rather
+   than invent a time. */
+function paintFreshness() {
+  const seen = gpu.machines.map((m) => Date.parse(m.availability_observed_at ?? '')).filter((t) => !Number.isNaN(t));
+  $('#freshness').textContent = seen.length === 0 ? '' : `Availability checked ${ago(Math.max(...seen))}`;
+  const community = gpu.machines.map((m) => Date.parse(m.community_availability_observed_at ?? '')).filter((t) => !Number.isNaN(t));
+  $('#communityFresh').textContent = community.length === 0 ? '' : `Checked ${ago(Math.max(...community))}`;
+}
+
+function paintRentKeys() {
+  if (gpu.keys.length > 0) {
+    note('#rentKeys', `<div class="klist">${gpu.keys.slice(0, 10).map((k) => `<div class="kitem">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>
+      <div>${esc(k.label)}<span class="sub">${esc(k.fingerprint)}</span></div></div>`).join('')}</div>
+      <p class="tiny" style="margin-top:6px">The machine accepts every key listed. <a href="#keys" data-close-rent>Manage keys</a></p>`);
+  } else {
+    note('#rentKeys', `<p class="tiny" style="margin-bottom:8px">You need a key to get into the machine.</p>
+      <div class="keyadd">
+        <button class="btn btn-secondary btn-sm" type="button" id="rentGen">Generate a key here</button>
+        <input class="input mono" id="rentPub" placeholder="or paste ssh-ed25519 AAAA…" aria-label="SSH public key" autocomplete="off" spellcheck="false">
+        <button class="btn btn-secondary btn-sm" type="button" id="rentAdd">Add</button>
+      </div>`);
+  }
+  checkRentReady();
+}
+
+function rentMachine() {
+  return rentTarget === AUTO ? null : gpu.machines.find((m) => m.slug === rentTarget) ?? null;
+}
+
+function checkRentReady() {
+  const m = rentMachine();
+  const community = rentHosting === 'community';
+  const hold = m ? holdFor(m.rate_uc_per_hour) : 60_000;
+  const available = state.balance?.available_uc ?? 0;
+  const granted = state.balance?.granted_uc ?? 0;
+  /* `stopping` counts: the server keeps that machine's place until its meter is closed. */
+  const liveCount = gpu.instances.filter((i) => MOVING_STATES.has(i.state)).length;
+  let why = '';
+  if (liveCount >= machineLimit()) why = machineLimit() > 1
+    ? `You already have ${machineLimit()} machines, which is your limit. Stop one before starting another.`
+    : gpu.instances.some((i) => i.state === 'stopping')
+      ? 'Your last machine is still shutting down. This turns on as soon as it has stopped.'
+      : RENT_TROUBLE.instance_limit_reached;
+  else if (m && community && m.community_available !== true) why = 'No community-hosted GPU of this type is free right now. Pick another one.';
+  else if (m && !community && !m.available) why = 'This GPU just sold out. Pick another one.';
+  else if (gpu.keys.length === 0) why = 'Add an SSH key above and this turns on.';
+  /* D-15: the server refuses it while the wallet holds any promotional credit, so say so
+     before the customer reads the notice and ticks the box for nothing. */
+  else if (community && granted > 0) why = `This wallet holds ${esc(usd(granted))} of promotional credit, which cannot pay for a community-hosted machine. Community hosting opens to it once that credit is spent.`;
+  else if (available < hold) why = `You need at least ${esc(usd(hold))} available to start this machine, and you have ${esc(usd(available))}. <a href="#billing" data-close-rent>Add funds</a>`;
+  else if (community && !$('#communityAck').checked) why = 'Read the notice above and tick the box under it to rent a community-hosted machine.';
+  $('#rent').disabled = why !== '';
+  if (why !== '' || $('#rentNote').dataset.kind !== 'error') {
+    note('#rentNote', why === '' ? '' : callout('', why));
+    $('#rentNote').dataset.kind = '';
+  }
+}
+
+/* The choice between a supplier's machine and a community-hosted one, and the notice that
+   goes with the second. The notice is asked for on every community rental, not only a
+   wallet's first, because this page cannot read whether a wallet acknowledged it before. */
+function paintRentWhere() {
+  const m = rentMachine();
+  const community = rentHosting === 'community';
+  $('#rentWhere').hidden = !(m && communityOffered(m));
+  $('#rentSupplier').checked = !community;
+  $('#rentCommunity').checked = community;
+  $('#communityNotice').hidden = !community;
+  $('#rentOpts').hidden = community;
+  $('#rentTitle').textContent = m
+    ? `Rent ${String(m.display_name ?? m.slug).toUpperCase()}${community ? ', community hosted' : ''}`
+    : 'Rent the cheapest GPU with 24 GB+';
+}
+
+function openRent(slug, hosting = 'supplier') {
+  if (!state.token) { openConnect(); return; }
+  rentTarget = slug;
+  const m = rentMachine();
+  rentHosting = hosting === 'community' && m && communityOffered(m) ? 'community' : 'supplier';
+  $('#communityAck').checked = false;
+  paintRentWhere();
+  $('#rentRate').textContent = m ? `${usd(m.rate_uc_per_hour)}/hr` : 'Cheapest free';
+  $('#rentHold').textContent = m ? usd(holdFor(m.rate_uc_per_hour)) : 'From $0.06';
+  note('#rentKeyDrop', '');
+  note('#rentNote', '');
+  $('#rentNote').dataset.kind = '';
+  paintRentKeys();
+  $('#rentDlg').showModal();
+}
+
+async function rent() {
+  const ssh_key_ids = gpu.keys.slice(0, 10).map((k) => k.id);
+  const community = rentHosting === 'community' && rentTarget !== AUTO;
+  if (community && !$('#communityAck').checked) { checkRentReady(); return; }
+  const notebook = community ? false : $('#nb').checked;
+  const body = rentTarget === AUTO
+    ? { auto: true, min_memory_gb: 24, ssh_key_ids, notebook }
+    : { machine_class: rentTarget, ssh_key_ids, notebook };
+  /* Said explicitly, with the version of the notice this page showed, and only when the
+     customer chose it: a request without `hosting` never lands on a host's GPU. */
+  if (community) Object.assign(body, { hosting: 'community', community_notice_version: COMMUNITY_NOTICE_VERSION });
+  $('#rent').disabled = true;
+  const r = await api('POST', '/v1/instances', { token: state.token, body });
+  if (r.status === 201) {
+    log(`machine ${r.body.id} requested${r.body.hosting === 'community' ? ', community hosted' : ''}`, 'ok');
+    $('#rentDlg').close();
+    toast(`Starting ${String(r.body.display_name).toUpperCase()}${r.body.hosting === 'community' ? ', community hosted,' : ''} at ${usd(r.body.rate_uc_per_hour)}/hr. The meter starts when it answers, not now.`);
+    if (location.hash !== '#gpus') location.hash = '#gpus';
+    setTimeout(() => $('#myMachines').scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  } else {
+    const code = r.body?.error?.code;
+    /* The limit's own message says how many machines the wallet may have. */
+    const said = code === 'instance_limit_reached' ? r.body?.error?.message : undefined;
+    note('#rentNote', callout('err', esc(said ?? RENT_TROUBLE[code] ?? r.body?.error?.message ?? 'The request was refused.')));
+    $('#rentNote').dataset.kind = 'error';
+    $('#rent').disabled = false;
+  }
+  await Promise.all([loadInstances(), loadBalance(), loadTier()]);
+}
+
+async function loadInstances() {
+  if (!state.token) return;
+  const { status, body } = await api('GET', '/v1/instances', { token: state.token });
+  if (status !== 200) return;
+  gpu.instances = body.data ?? [];
+  paintInstances();
+
+  /* Poll only while something is changing, so an idle page sends no requests. */
+  const moving = gpu.instances.some((i) => MOVING_STATES.has(i.state));
+  if (moving && gpu.timer === null) {
+    gpu.timer = setInterval(() => {
+      gpu.ticks += 1;
+      loadInstances();
+      if (gpu.ticks % 3 === 0) loadBalance();
+    }, 3000);
+  }
+  if (!moving && gpu.timer !== null) { clearInterval(gpu.timer); gpu.timer = null; loadBalance(); loadReceipts(); }
+}
+
+function paintInstances() {
+  const rows = gpu.instances;
+  $('#instances').innerHTML = rows.length === 0
+    ? '<tr><td colspan="6" class="empty">No machines yet. Pick a GPU above to start one.</td></tr>'
+    : rows.map((i) => {
+        const live = RUNNING_STATES.has(i.state);
+        const why = i.stop_reason ? `<span class="sub">${esc(String(i.stop_reason).replace(/_/g, ' '))}</span>` : '';
+        const tries = i.attempt_count > 1 ? `<span class="sub">attempt ${i.attempt_count}</span>` : '';
+        const hosted = i.hosting === 'community' ? '<span class="badge comm">Community hosted</span>' : '';
+        return `<tr>
+          <td class="lead"><span class="name">${esc(i.display_name)}</span>${hosted}<span class="sub">${usd(i.rate_uc_per_hour)}/hr · ${esc(i.id)}</span></td>
+          <td data-label="State"><span><span class="pill ${STATE_PILL[i.state] ?? ''}">${esc(STATE_LABEL[i.state] ?? i.state)}</span>${why}${tries}</span></td>
+          <td class="num" data-label="Running for">${dur(i.metered_seconds)}</td>
+          <td class="num" data-label="Charged">${usd(i.charged_uc)}</td>
+          <td class="num" data-label="Balance lasts">${i.state === 'running' ? dur(i.seconds_of_balance_remaining) : '—'}</td>
+          <td class="act">
+            ${i.state === 'running' ? `<button class="btn btn-secondary btn-sm" type="button" data-access="${esc(i.id)}">Connect</button>` : ''}
+            ${i.notebook_url ? `<a class="btn btn-secondary btn-sm" href="${esc(i.notebook_url)}" target="_blank" rel="noopener">Notebook</a>` : ''}
+            ${live ? `<button class="btn btn-danger btn-sm" type="button" data-stop="${esc(i.id)}">Stop</button>` : ''}
+          </td></tr>`;
+      }).join('');
+
+  const running = rows.find((i) => RUNNING_STATES.has(i.state));
+  const runningCount = rows.filter((i) => RUNNING_STATES.has(i.state)).length;
+  $('#instHint').textContent = running ? 'Updates every few seconds while a machine is on' : '';
+  if (runningCount > 1) {
+    $('#sMach').textContent = `${runningCount} machines on`;
+    $('#sMachSub').textContent = `${usd(rows.filter((i) => RUNNING_STATES.has(i.state)).reduce((sum, i) => sum + i.charged_uc, 0))} so far across them`;
+  } else if (running) {
+    $('#sMach').textContent = `${String(running.display_name).toUpperCase()} · ${STATE_LABEL[running.state] ?? running.state}`;
+    $('#sMachSub').textContent = running.state === 'running'
+      ? `${usd(running.charged_uc)} so far · balance lasts ${dur(running.seconds_of_balance_remaining)}`
+      : 'The meter starts when it answers';
+  } else {
+    $('#sMach').textContent = 'None running';
+    note('#sMachSub', '<a href="#gpus">Rent a GPU</a>');
+  }
+  if (!running && $('#accessDlg').open) $('#accessDlg').close();
+  paintMachines();
+  if ($('#rentDlg').open) checkRentReady();
+}
+
+async function showAccess(id) {
+  note('#accessBox', '<p class="tiny">Getting the address of your machine…</p>');
+  if (!$('#accessDlg').open) $('#accessDlg').showModal();
+  const { status, body } = await api('GET', `/v1/instances/${id}/access`, { token: state.token });
+  if (status !== 200) {
+    const code = body?.error?.code;
+    note('#accessBox', callout('err', esc(code === 'instance_access_not_ready' ? 'The machine has not answered yet. Give it a moment.' : (body?.error?.message ?? 'No access details yet.'))));
+    return;
+  }
+  const nb = body.notebook
+    ? `<div style="margin-top:12px">Notebook: <a href="${esc(body.notebook.url)}" target="_blank" rel="noopener">open in a new tab</a> <span class="tiny">· link expires ${esc(when(body.notebook.expires_at))}</span></div>`
+    : '';
+  /* With the key file named. The key made on this page downloads as watt-key.pem, which
+     is not one of the identities ssh tries by default, so a command without it fails
+     with "Permission denied (publickey)". */
+  const target = `-p ${body.ssh.port} ${body.ssh.user}@${body.ssh.host}`;
+  const unix = `ssh -i ~/Downloads/watt-key.pem ${target}`;
+  const windows = `ssh -i $HOME\\Downloads\\watt-key.pem ${target}`;
+  const own = `ssh ${target}`;
+  const line = (label, cmd) => `<div class="tiny" style="margin-top:10px">${label}</div>
+    <div class="cmd"><code>${esc(cmd)}</code><button class="copy" type="button" data-copy="${esc(cmd)}">Copy</button></div>`;
+  const hosted = gpu.instances.find((x) => x.id === id)?.hosting === 'community'
+    ? callout('warn', '<strong>This machine is community hosted.</strong> It runs on a computer its host controls, and the host can see everything on it, including your IP address and the key you connect with.')
+    : '';
+  note('#accessBox', hosted + callout('good', `Copy the line for your computer into a terminal. The first time, ssh asks whether to trust the machine: type <span class="mono">yes</span>.
+    ${line('Key made on this page, Windows PowerShell:', windows)}
+    ${line('Key made on this page, Mac or Linux (run <span class="mono">chmod 600 ~/Downloads/watt-key.pem</span> once first):', unix)}
+    ${line('Your own key, already in ~/.ssh:', own)}
+    <div class="facts"><span>host ${esc(body.ssh.host)}</span><span>port ${body.ssh.port}</span><span>user ${esc(body.ssh.user)}</span></div>${nb}`));
+}
+
+async function stopInstance(id) {
+  const { status, body } = await api('POST', `/v1/instances/${id}/stop`, { token: state.token });
+  if (status === 200 || status === 202) toast('Machine stopping. The meter stops with it.');
+  else {
+    const code = body?.error?.code;
+    if (code !== 'instance_already_stopped') toast(`Stop refused: ${body?.error?.message ?? status}`, true);
+  }
+  await Promise.all([loadInstances(), loadBalance()]);
+}
+
+/* One listener per list instead of a handler per row, so a redraw mid-poll
+   never leaves a dead button behind. */
+for (const list of [$('#machines'), $('#ovGpus'), $('#communityMachines')]) {
+  list.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-rent]');
+    if (button) openRent(button.dataset.rent, button.dataset.hosting === 'community' ? 'community' : 'supplier');
+  });
+}
+$('#autoRent').addEventListener('click', () => openRent(AUTO));
+
+$('#keys').addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-delkey]');
+  if (!button) return;
+  button.disabled = true;
+  await api('DELETE', `/v1/ssh-keys/${button.dataset.delkey}`, { token: state.token });
+  await loadKeys();
+});
+
+$('#instances').addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  const d = button?.dataset ?? {};
+  if (d.access) showAccess(d.access);
+  if (d.stop) { button.disabled = true; stopInstance(d.stop); }
+});
+
+$('#accessBox').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-copy]');
+  if (button) { navigator.clipboard?.writeText(button.dataset.copy); button.textContent = 'Copied'; }
+});
+
+$('#genKey').addEventListener('click', () => generateKey($('#genKey'), '#keyNote', '#keyDrop'));
+
+$('#addKey').addEventListener('click', async () => {
+  const pub = $('#pubKey').value.trim();
+  if (pub === '') return;
+  $('#addKey').disabled = true;
+  note('#keyNote', '');
+  if (await addKey(pub, 'pasted', '#keyNote')) $('#pubKey').value = '';
+  $('#addKey').disabled = false;
+});
+
+$('#rentDlg').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-close-rent]')) { $('#rentDlg').close(); return; }
+  if (e.target.id === 'rentGen') { await generateKey(e.target, '#rentNote', '#rentKeyDrop'); return; }
+  if (e.target.id === 'rentAdd') {
+    const pub = $('#rentPub')?.value.trim() ?? '';
+    if (pub !== '') await addKey(pub, 'pasted', '#rentNote');
+  }
+});
+
+$('#rent').addEventListener('click', rent);
+$('#rentWhere').addEventListener('change', (e) => {
+  if (e.target.name !== 'hosting') return;
+  rentHosting = e.target.value === 'community' ? 'community' : 'supplier';
+  paintRentWhere();
+  checkRentReady();
+});
+$('#communityAck').addEventListener('change', checkRentReady);
+
+/* ------------------------------------------------------------------ *
+ * Adding funds: USDG on Robinhood Chain, sent from the signed-in      *
+ * wallet, credited by the address it came from.                       *
+ * ------------------------------------------------------------------ */
+const CHAIN_HEX = '0x1237';
+const EXPLORER = 'https://robinhoodchain.blockscout.com';
+const DEPOSIT_STATE = { detected: ['Detected', 'wait'], confirming: ['Confirming', 'wait'], credited: ['Credited', 'up'], reorged: ['Reversed', 'down'], failed: ['Failed', 'down'] };
+let depositsSoon = false;
+
+function fundSteps(steps) {
+  note('#fundStatus', `<ul class="fsteps">${steps.map(([text, cls]) => `<li class="${cls}">${text}</li>`).join('')}</ul>`);
+}
+
+function depositsOpenSoon() {
+  depositsSoon = true;
+  $('#fundGo').disabled = true;
+  $('#fundGo').className = 'btn btn-secondary btn-wide';
+  $('#fundGo').textContent = 'Deposits open soon';
+  note('#fundStatus', callout('', 'Deposits are not open on this deployment yet. Your balance and receipts work as normal.'));
+}
+
+/* The provider this session signed in with, or the one that holds this address. */
+async function walletFor(address) {
+  if (state.provider) return state.provider;
+  const candidates = [phantomProvider(), ...otherWallets().map((w) => w.provider)].filter(Boolean);
+  for (const p of candidates) {
+    try {
+      const accounts = await p.request({ method: 'eth_accounts' });
+      if ((accounts ?? []).some((a) => String(a).toLowerCase() === String(address).toLowerCase())) return p;
+    } catch { /* not this one */ }
+  }
+  return candidates[0] ?? null;
+}
+
+async function ensureRobinhoodChain(provider) {
+  /* Read, not assumed. A wallet can resolve wallet_addEthereumChain without moving to
+     the chain it added, and Phantom then refuses the sign-in for a Chain ID that does
+     not match. So every path ends by asking the wallet where it actually is. */
+  const onChain = async () => {
+    try { return String(await provider.request({ method: 'eth_chainId' })).toLowerCase() === CHAIN_HEX; }
+    catch { return false; }
+  };
+  const isPhantom = provider === phantomProvider() || provider?.isPhantom === true;
+  if (await onChain()) return;
+
+  let refusal = null;
+  try {
+    await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN_HEX }] });
+  } catch (e) {
+    if (e?.code === 4001) throw e;
+    refusal = e;
+  }
+  /* Unknown to the wallet: add it, then ask to switch again, because adding and
+     switching are separate promises in some wallets. Phantom ships Robinhood Chain and
+     does not add networks, so it skips this and gets the settings hint below. */
+  if (refusal !== null && !isPhantom && (refusal?.code === 4902 || /unrecognized|not been added|unknown chain|unsupported chain/i.test(String(refusal?.message ?? '')))) {
+    try {
+      await provider.request({
+        method: 'wallet_addEthereumChain',
+        params: [{
+          chainId: CHAIN_HEX,
+          chainName: 'Robinhood Chain',
+          nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+          rpcUrls: ['https://rpc.mainnet.chain.robinhood.com'],
+          blockExplorerUrls: [EXPLORER],
+        }],
+      });
+      if (!(await onChain())) await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN_HEX }] });
+    } catch (added) {
+      if (added?.code === 4001) throw added;
+    }
+  }
+  if (await onChain()) return;
+  if (isPhantom) throw new Error('Turn on Robinhood Chain in Phantom (Settings → Active networks), then try again.');
+  throw new Error('Your wallet would not switch to Robinhood Chain. Add the network in your wallet and try again.');
+}
+
+async function deposit() {
+  if (depositsSoon) return;
+  const amountUc = dollarsToUc($('#fundAmt').value);
+  if (amountUc === null || amountUc < MIN_DEPOSIT_UC || amountUc > MAX_DEPOSIT_UC) {
+    note('#fundStatus', callout('err', 'Enter an amount from $5 to $1,000.'));
+    return;
+  }
+  $('#fundGo').disabled = true;
+  try {
+    fundSteps([['Preparing the deposit…', 'now'], ['Confirm in your wallet', ''], ['Waiting for 12 confirmations', ''], ['Credited', '']]);
+    const intent = await api('POST', '/v1/topups/intents', { token: state.token, body: { asset: 'USDG', amount_uc: amountUc, method: 'transfer' } });
+    if (intent.status === 404 || intent.status === 503) { depositsOpenSoon(); return; }
+    if (intent.status !== 201) {
+      const code = intent.body?.error?.code;
+      const why = code === 'amount_below_minimum' ? 'The minimum deposit is $5.'
+        : code === 'amount_above_maximum' ? 'The maximum deposit is $1,000.'
+        : (intent.body?.error?.message ?? 'The deposit could not be started.');
+      note('#fundStatus', callout('err', esc(why)));
+      return;
+    }
+    const transfer = intent.body.transfer;
+    if (!transfer?.token_address || !transfer?.data) { depositsOpenSoon(); return; }
+
+    const provider = await walletFor(state.address);
+    if (!provider) { note('#fundStatus', callout('err', 'No browser wallet found. Open this page in the browser where your wallet is installed.')); return; }
+    await ensureRobinhoodChain(provider);
+
+    fundSteps([['Deposit ready', 'done'], [`Confirm sending ${esc(usd(intent.body.amount_uc ?? amountUc))} USDG to ${esc(short(transfer.pay_to))} in your wallet…`, 'now'], ['Waiting for 12 confirmations', ''], ['Credited', '']]);
+    const txHash = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: state.address, to: transfer.token_address, data: transfer.data, value: '0x0', chainId: CHAIN_HEX }],
+    });
+    if (typeof txHash !== 'string') throw new Error('Your wallet returned no transaction.');
+    log(`deposit sent: ${txHash}`, 'ok');
+
+    /* Remembered before anything else can go wrong. From here the money has left the
+       wallet, and the deposit exists only once the server has been handed this hash:
+       a closed tab or a dropped request must not be the end of it. */
+    rememberPending({ intentId: intent.body.id, txHash, amountUc: intent.body.amount_uc ?? amountUc });
+    await completeDeposit(intent.body.id, txHash);
+  } catch (e) {
+    const rejected = e?.code === 4001;
+    note('#fundStatus', callout(rejected ? '' : 'err', esc(rejected ? 'You cancelled the transfer in your wallet. Nothing was sent.' : (e?.message ?? String(e)))));
+  } finally {
+    if (!depositsSoon) $('#fundGo').disabled = false;
+  }
+}
+
+/* ---- a deposit the chain has not shown yet ---------------------------------- *
+ * The server creates the deposit only from a submitted hash, and it can be shown the
+ * hash before the chain is: the wallet returns it on broadcast. So the hash is kept in
+ * this browser until the deposit exists, resubmitted while the chain catches up, and
+ * picked up again after a reload. Resubmitting is safe: the server answers the same
+ * hash with the same deposit. */
+const PENDING_KEY = 'watt.pendingDeposits';
+
+function pendingDeposits() {
+  try { return JSON.parse(localStorage.getItem(PENDING_KEY) ?? '[]').filter((p) => p && p.intentId && p.txHash); }
+  catch { return []; }
+}
+
+function rememberPending(entry) {
+  try {
+    const others = pendingDeposits().filter((p) => p.txHash !== entry.txHash);
+    localStorage.setItem(PENDING_KEY, JSON.stringify([...others, { ...entry, address: state.address, at: Date.now() }]));
+  } catch { /* storage refused: the retries below still run while this tab is open */ }
+}
+
+function forgetPending(txHash) {
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify(pendingDeposits().filter((p) => p.txHash !== txHash))); }
+  catch { /* nothing to forget */ }
+}
+
+/* Submit until the server has the deposit, then follow it to its credit. */
+async function completeDeposit(intentId, txHash) {
+  const link = `<a href="${EXPLORER}/tx/${esc(txHash)}" target="_blank" rel="noopener">${esc(short(txHash))}</a>`;
+  fundSteps([['Deposit ready', 'done'], [`Sent · ${link}`, 'done'], ['Waiting for the network to see it…', 'now'], ['Credited', '']]);
+  const until = Date.now() + 3 * 60_000;
+  for (;;) {
+    const r = await api('POST', `/v1/topups/intents/${intentId}/submit`, { token: state.token, body: { tx_hash: txHash } });
+    if (r.status === 202) {
+      log(`deposit ${r.body.state}, ${r.body.confirmations}/12 confirmations, ${r.body.tx_hash}`, 'm');
+      break;
+    }
+    const code = r.body?.error?.code;
+    /* Already submitted once — by this tab before a reload, or by another — is a
+       deposit that exists, which is what this loop was waiting for. */
+    if (code === 'topup_intent_already_settled' && r.body?.error?.details?.deposit_id) break;
+    const retryable = r.status === 503 || r.status === 429 || r.status >= 500 || r.status === 0;
+    if (retryable && Date.now() < until && state.token) {
+      const wait = Math.min(Math.max(Number(r.body?.error?.retry_after_seconds) || 3, 2), 15);
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+      continue;
+    }
+    /* Refused for good, or still unseen after three minutes. The money left the wallet,
+       so the message says where it is and how to settle it, and the hash stays saved
+       for the next visit unless the server said it can never be credited. */
+    if (!retryable) forgetPending(txHash);
+    const why = retryable
+      ? 'The network has not shown this transfer yet. We will keep checking when you come back to this page.'
+      : (r.body?.error?.message ?? 'This transfer could not be credited.');
+    fundSteps([['Deposit ready', 'done'], [`Sent · ${link}`, 'done'], [`${esc(why)} <button class="btn btn-secondary btn-sm" type="button" data-recheck="${esc(intentId)}|${esc(txHash)}">Check again</button>`, 'fail']]);
+    return;
+  }
+  await followDeposit(txHash, link);
+}
+
+/* After sign-in: anything this wallet sent that the server was never shown. */
+async function resumePendingDeposits() {
+  const mine = pendingDeposits().filter((p) => String(p.address ?? '').toLowerCase() === String(state.address ?? '').toLowerCase());
+  for (const p of mine) {
+    /* Two days is long past any intent's grace; the server would refuse, and the
+       money is then a support case rather than something this page can finish. */
+    if (Date.now() - (p.at ?? 0) > 2 * 24 * 3600_000) { forgetPending(p.txHash); continue; }
+    await completeDeposit(p.intentId, p.txHash);
+  }
+}
+
+$('#fundStatus')?.addEventListener('click', (e) => {
+  const raw = e.target?.closest?.('[data-recheck]')?.dataset?.recheck;
+  if (!raw) return;
+  const [intentId, txHash] = raw.split('|');
+  if (intentId && txHash) completeDeposit(intentId, txHash);
+});
+
+/* Until the deposit is credited, reversed or given up on, or ten minutes pass. */
+async function followDeposit(txHash, link) {
+  const until = Date.now() + 10 * 60_000;
+  while (Date.now() < until && state.token) {
+    await loadDeposits();
+    const d = state.deposits.find((x) => String(x.tx_hash ?? '').toLowerCase() === txHash.toLowerCase());
+    if (d?.state === 'credited') {
+      forgetPending(txHash);
+      fundSteps([['Deposit ready', 'done'], [`Sent · ${link}`, 'done'], ['12 confirmations', 'done'], [`Credited ${esc(usd(d.credited_uc))}`, 'done']]);
+      toast(`${usd(d.credited_uc)} added to your balance`);
+      await Promise.all([loadBalance(), loadReceipts()]);
+      return;
+    }
+    if (d && (d.state === 'failed' || d.state === 'reorged')) {
+      forgetPending(txHash);
+      fundSteps([['Deposit ready', 'done'], [`Sent · ${link}`, 'done'], [d.state === 'reorged' ? 'The network reversed this transfer' : 'The deposit failed', 'fail']]);
+      return;
+    }
+    const seen = d ? `${d.confirmations}/12 confirmations` : 'Waiting for the network to see it…';
+    fundSteps([['Deposit ready', 'done'], [`Sent · ${link}`, 'done'], [esc(seen), 'now'], ['Credited', '']]);
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+
+async function loadDeposits() {
+  if (!state.token) return;
+  const { status, body } = await api('GET', '/v1/deposits', { token: state.token });
+  if (status !== 200) return;
+  state.deposits = body.data ?? [];
+  $('#deposits').innerHTML = state.deposits.length === 0
+    ? '<tr><td colspan="4" class="empty">No deposits yet.</td></tr>'
+    : state.deposits.map((d) => {
+        const [label, cls] = DEPOSIT_STATE[d.state] ?? [d.state, ''];
+        const status = d.state === 'confirming' || d.state === 'detected' ? `${label} · ${d.confirmations}/12` : label;
+        const tx = d.tx_hash ? `<a class="mono" href="${EXPLORER}/tx/${esc(d.tx_hash)}" target="_blank" rel="noopener">${esc(short(d.tx_hash))}</a>` : '—';
+        return `<tr><td data-label="Date">${esc(when(d.detected_at))}</td><td class="num" data-label="Amount">${usd(d.credited_uc)}</td><td data-label="Status"><span class="pill ${cls}">${esc(status)}</span></td><td data-label="Transaction">${tx}</td></tr>`;
+      }).join('');
+}
+
+$('#fundGo').addEventListener('click', deposit);
+for (const chip of $$('.chips [data-amt]')) chip.addEventListener('click', () => { $('#fundAmt').value = chip.dataset.amt; $('#fundAmt').focus(); });
+
+/* ------------------------------------------------------------------ *
+ * API keys.                                                           *
+ * ------------------------------------------------------------------ */
+const KEY_SCOPES = ['machines:read', 'machines:write', 'ssh:read', 'ssh:write', 'balance:read', 'receipts:read'];
+
+async function loadApiKeys() {
+  if (!state.token) return;
+  const { status, body } = await api('GET', '/v1/keys', { token: state.token });
+  if (status !== 200) return;
+  const rows = body.data ?? [];
+  $('#apiKeys').innerHTML = rows.length === 0
+    ? '<tr><td colspan="6" class="empty">No API keys yet.</td></tr>'
+    : rows.map((k) => `<tr>
+        <td class="lead">${esc(k.label)}</td>
+        <td class="mono" data-label="Key">${esc(k.key_prefix)}…</td>
+        <td class="num" data-label="Daily cap">${usd(k.daily_cap_uc)}</td>
+        <td class="num" data-label="Spent today">${usd(k.spent_today_uc)}</td>
+        <td data-label="Last used">${k.last_used_at ? esc(when(k.last_used_at)) : '<span class="muted">Never</span>'}</td>
+        <td data-label="Status">${k.enabled ? '<span class="pill up">Active</span>' : '<span class="pill">Disabled</span>'}</td></tr>`).join('');
+}
+
+$('#mint').addEventListener('click', async () => {
+  const cap = dollarsToUc($('#keyCap').value);
+  if (cap === null || cap < 10_000) { note('#secret', callout('err', 'Set a daily cap of at least $0.01.')); return; }
+  $('#mint').disabled = true;
+  const r = await api('POST', '/v1/keys', {
+    token: state.token,
+    body: { label: $('#keyLabel').value.trim() || 'api key', scopes: KEY_SCOPES, daily_cap_uc: cap },
+  });
+  $('#mint').disabled = false;
+  if (r.status !== 201) { note('#secret', callout('err', esc(r.body?.error?.message ?? 'The key was refused.'))); return; }
+  note('#secret', callout('warn', `<strong>Copy this secret now. It is shown once and never stored.</strong>
+    <div class="cmd"><code>${esc(r.body.secret)}</code><button class="copy" type="button" data-copy="${esc(r.body.secret)}">Copy</button></div>
+    <div class="facts"><span>prefix ${esc(r.body.key.key_prefix)}</span><span>cap ${usd(r.body.key.daily_cap_uc)} a day</span><span>resets ${esc(when(r.body.key.resets_at))}</span></div>`));
+  log('key created. The plaintext secret is not written to the idempotency record either.', 'ok');
+  await loadApiKeys();
+});
+$('#secret').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-copy]');
+  if (button) { navigator.clipboard?.writeText(button.dataset.copy); button.textContent = 'Copied'; }
+});
+
+/* ------------------------------------------------------------------ *
+ * Hosting: renting out your own GPUs (docs/marketplace.md).          *
+ * Every host operation takes a session, which is what this page      *
+ * holds. Nothing here works out what anybody is owed: each figure is  *
+ * the ledger's, as the API reads it.                                 *
+ * ------------------------------------------------------------------ */
+/* The version of the host terms written into the Host tab. Accepting sends the version of
+   the text shown, and the server refuses any other, so terms changed there and not here
+   cannot be accepted unread. Held equal to the server's by src/api/pages.test.ts. */
+const HOST_TERMS_VERSION = '2026-12-01';
+const OPERATOR_EMAIL = 'contact@watt.locker';
+const HOST_POLL_MS = 15_000;
+
+const hst = { status: 'unknown', me: null, tokens: [], machines: [], earnings: null, requests: [], timer: null, ticks: 0, loading: null };
+
+const MACHINE_STATE = { verifying: ['Verifying', 'wait'], online: ['Online', 'up'], offline: ['Offline', 'down'], suspended: ['Suspended', 'down'], retired: ['Retired', ''] };
+const HOST_GPU_STATE = { unverified: ['Waiting for its check', 'wait'], ready: ['Ready', 'up'], unhealthy: ['Unhealthy', 'down'], retired: ['Retired', ''] };
+const PAYOUT_STATE = { requested: ['Waiting for the operator', 'wait'], approved: ['Approved, being sent', 'wait'], paid: ['Paid', 'up'], withdrawn: ['Withdrawn, payable again', ''], rejected: ['Declined', 'down'], cancelled: ['Cancelled', ''] };
+const OPEN_PAYOUT = new Set(['requested', 'approved']);
+
+/* Codes, never messages, as for renting. Anything else is what the server said. */
+const JOIN_TROUBLE = {
+  community_invite_required: `Hosting is invite-only for now, and this wallet is not on the list. To ask for an invitation, write to ${OPERATOR_EMAIL}.`,
+  wallet_sanctioned: 'This wallet cannot host on WATT.',
+  validation_failed: 'The host terms have changed since this page loaded. Reload the page and read the current ones.',
+  dependency_unavailable: 'Becoming a host is paused for a moment. Try again later.',
+};
+const TOKEN_TROUBLE = {
+  host_suspended: `A suspended host cannot create tokens. Write to ${OPERATOR_EMAIL}.`,
+  conflict: 'You hold as many live tokens as a host may. Revoke one you no longer use first.',
+};
+
+/* A time as "12s ago" over the last two days, and as a date before that. */
+function since(iso) {
+  const t = Date.parse(iso ?? '');
+  if (Number.isNaN(t)) return '—';
+  return Date.now() - t < 48 * 3600_000 ? ago(t) : when(iso);
+}
+
+/* Basis points as a percentage, by the digits: 7500 is 75%, 7550 is 75.5%. */
+function pct(bps) {
+  if (!Number.isSafeInteger(bps) || bps < 0) return '—';
+  const frac = String(bps % 100).padStart(2, '0').replace(/0+$/, '');
+  return `${(bps - (bps % 100)) / 100}${frac === '' ? '' : `.${frac}`}%`;
+}
+
+/* A minimum is a whole number of dollars, and reads better without its four zeros. */
+const wholeUsd = (uc) => (Number.isSafeInteger(uc) && uc % 1_000_000 === 0
+  ? `$${String(uc / 1_000_000).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
+  : usd(uc));
+
+/* The host API names a machine type by its slug; the catalog knows what people call it. */
+const typeName = (slug) => String(gpu.machines.find((m) => m.slug === slug)?.display_name ?? slug ?? '');
+
+/* An email to the operator about one payout request, written for the host to send. In
+   the MVP that email is how the operator hears of a new request (docs/marketplace.md
+   §23.2): payouts are decided by hand, and nothing notifies anybody. */
+function payoutMail(request) {
+  const subject = `Payout request ${request.id}`;
+  const body = `Please review payout request ${request.id}, for ${usd(request.amount_uc)} in USDG to my host wallet.`;
+  return `mailto:${OPERATOR_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function forgetHost() {
+  if (hst.timer !== null) { clearInterval(hst.timer); hst.timer = null; }
+  Object.assign(hst, { status: 'unknown', me: null, tokens: [], machines: [], earnings: null, requests: [], ticks: 0, loading: null });
+  note('#tokSecret', '');
+  note('#payNote', '');
+  note('#joinNote', '');
+  $('#joinAccept').checked = false;
+}
+
+/* The host profile, then everything under it. A wallet that is not a host is 404, which
+   is the answer that shows how to become one. */
+function loadHost() {
+  if (!state.token) return Promise.resolve();
+  if (hst.loading) return hst.loading;
+  const token = state.token;
+  hst.loading = (async () => {
+    if (hst.status === 'unknown' || hst.status === 'error') { hst.status = 'loading'; paintHost(); }
+    const r = await api('GET', '/v1/host', { token });
+    if (state.token !== token) return;
+    if (r.status === 404) {
+      hst.status = 'none';
+      hst.me = null;
+    } else if (r.status !== 200) {
+      if (hst.status !== 'host') hst.status = 'error';
+    } else {
+      hst.me = r.body;
+      await Promise.all([loadHostTokens(), loadHostMachines(), loadHostEarnings(), loadHostPayouts()]);
+      if (state.token !== token) return;
+      hst.status = 'host';
+    }
+    paintHost();
+  })().finally(() => { hst.loading = null; });
+  return hst.loading;
+}
+
+async function loadHostTokens() {
+  const r = await api('GET', '/v1/host/tokens', { token: state.token });
+  if (r.status === 200) hst.tokens = Array.isArray(r.body?.data) ? r.body.data : [];
+}
+async function loadHostMachines() {
+  const r = await api('GET', '/v1/host/machines', { token: state.token });
+  if (r.status === 200) hst.machines = Array.isArray(r.body?.data) ? r.body.data : [];
+}
+async function loadHostEarnings() {
+  const r = await api('GET', '/v1/host/earnings', { token: state.token });
+  if (r.status === 200 && r.body !== null && typeof r.body === 'object') hst.earnings = r.body;
+}
+async function loadHostPayouts() {
+  const r = await api('GET', '/v1/host/payout-requests', { token: state.token });
+  if (r.status === 200) hst.requests = Array.isArray(r.body?.data) ? r.body.data : [];
+}
+
+function paintHost() {
+  const status = state.token ? hst.status : 'out';
+  $('#hostHow').hidden = status !== 'out';
+  $('#hostJoin').hidden = status !== 'none';
+  $('#hostIntro').hidden = status !== 'out' && status !== 'none';
+  $('#hostLoading').hidden = status !== 'loading' && status !== 'unknown';
+  $('#hostMain').hidden = status !== 'host';
+  note('#hostError', status === 'error'
+    ? callout('err', 'Your host profile could not be loaded. <button class="btn btn-secondary btn-sm" type="button" data-host-retry>Try again</button>')
+    : '');
+  if (status === 'none') paintJoin();
+  if (status === 'host') {
+    $('#hostShare').textContent = pct(hst.me?.share_bps);
+    paintHostAlert();
+    paintHostStats();
+    paintHostMachines();
+    paintHostTokens();
+    paintHostEarnings();
+    paintHostPayouts();
+  }
+  pollHost();
+}
+
+function paintJoin() {
+  $('#joinAddr').textContent = state.address ?? '';
+  $('#joinVersion').textContent = `Host terms, version ${HOST_TERMS_VERSION}`;
+  $('#joinGo').disabled = !$('#joinAccept').checked;
+}
+
+function paintHostAlert() {
+  const me = hst.me;
+  const contact = `<a href="mailto:${OPERATOR_EMAIL}">${OPERATOR_EMAIL}</a>`;
+  if (me?.state === 'suspended') {
+    const reason = me.suspended_reason ? ` ${esc(String(me.suspended_reason).replace(/_/g, ' '))}.` : '';
+    note('#hostAlert', callout('err', `<strong>Your hosting is suspended.</strong>${reason} No new rentals are placed on your machines, and you cannot create tokens. Write to ${contact} about it.`));
+  } else if (me?.state === 'closed') {
+    note('#hostAlert', callout('err', `<strong>Your hosting has been closed.</strong> No rentals are placed on your machines, and no further payout can be requested here. Write to ${contact} with any question about it.`));
+  } else {
+    note('#hostAlert', '');
+  }
+}
+
+function paintHostStats() {
+  const e = hst.earnings ?? hst.me?.earnings ?? {};
+  const min = hst.me?.payout_minimum_uc;
+  $('#hsPay').textContent = usd(e.payable_uc);
+  $('#hsPaySub').textContent = !Number.isSafeInteger(min) ? ' ' : (e.payable_uc ?? 0) >= min ? 'Ready to request' : `Requests start at ${wholeUsd(min)}`;
+  $('#hsOwed').textContent = usd(e.owed_uc);
+  $('#hsOwedSub').textContent = (e.maturing_uc ?? 0) > 0 ? `${usd(e.maturing_uc)} still maturing`
+    : (e.held_uc ?? 0) > 0 ? `${usd(e.held_uc)} held for a dispute` : 'Nothing still maturing';
+  $('#hsPaid').textContent = usd(e.paid_uc);
+  $('#hsPaidSub').textContent = (e.in_flight_uc ?? 0) > 0 ? `${usd(e.in_flight_uc)} being sent` : 'In USDG, to this wallet';
+  const listed = hst.machines.filter((m) => m.state !== 'retired');
+  const gpus = listed.flatMap((m) => (Array.isArray(m.gpus) ? m.gpus : [])).filter((g) => g.state !== 'retired');
+  const ready = gpus.filter((g) => g.state === 'ready').length;
+  const online = listed.filter((m) => m.state === 'online').length;
+  $('#hsGpus').textContent = listed.length === 0 ? 'None yet' : `${ready} of ${gpus.length}`;
+  $('#hsGpus').classList.toggle('text', listed.length === 0);
+  $('#hsGpusSub').textContent = listed.length === 0 ? 'Add a machine below' : `${online} of ${listed.length} ${listed.length === 1 ? 'machine' : 'machines'} online`;
+}
+
+function hostMachineBlock(m) {
+  const [label, cls] = MACHINE_STATE[m.state] ?? [String(m.state ?? ''), ''];
+  const gpus = Array.isArray(m.gpus) ? m.gpus : [];
+  const record = m.reliability ?? {};
+  const count = (n) => (Number.isSafeInteger(n) ? n : 0);
+  const dropped = count(record.rentals_dropped_count);
+  const wallets = count(record.dropped_wallets_count);
+  /* "Take offline" is what the host terms call draining (§16, clause 4). */
+  const action = m.state === 'retired' || m.state === 'suspended' ? ''
+    : m.draining
+      ? `<button class="btn btn-secondary btn-sm" type="button" data-resume="${esc(m.id)}">Take rentals again</button>`
+      : `<button class="btn btn-secondary btn-sm" type="button" data-drain="${esc(m.id)}" title="No new rentals; running ones finish">Take offline</button>`;
+  const hint = m.state === 'verifying'
+    ? 'WATT is checking each GPU from outside: the agent starts a container on it and WATT connects to its SSH port. The check begins once the image is pulled, which takes a while the first time.'
+    : m.state === 'offline'
+      ? 'WATT is not hearing from this machine\'s agent. Look at it on the machine: journalctl -u watt-agent -f'
+      : m.draining ? 'Taking no new rentals. Running ones finish normally: do the maintenance once they have ended.' : '';
+  const facts = [
+    `${m.public_ipv4} · ports ${m.ssh_port_first}–${m.ssh_port_last}`,
+    m.last_heartbeat_at ? `heartbeat ${since(m.last_heartbeat_at)}` : 'no heartbeat yet',
+    m.verified_at ? `verified ${since(m.verified_at)}` : 'not verified yet',
+    `agent ${m.agent_version}`,
+    `driver ${m.driver_version} · CUDA ${m.cuda_version}`,
+    m.userns_remap ? 'user namespaces remapped' : 'user namespaces not remapped',
+    m.id,
+  ].map((fact) => `<span>${esc(fact)}</span>`).join('');
+  const rows = gpus.length === 0
+    ? '<tr><td colspan="5" class="empty">No GPUs listed on this machine.</td></tr>'
+    : gpus.map((g) => {
+        const [gl, gc] = HOST_GPU_STATE[g.state] ?? [String(g.state ?? ''), ''];
+        const why = g.state === 'unhealthy' && g.unhealthy_reason ? `<span class="sub">${esc(String(g.unhealthy_reason).replace(/_/g, ' '))}</span>` : '';
+        const now = g.rented ? '<span class="pill up">Rented</span>' : g.state === 'ready' ? '<span class="muted">Free</span>' : '<span class="muted">—</span>';
+        return `<tr>
+          <td class="lead">GPU ${esc(g.index)}<span class="sub">${esc(g.gpu_uuid)}</span></td>
+          <td data-label="Sold as"><span class="name">${esc(typeName(g.machine_class))}</span></td>
+          <td data-label="State"><span><span class="pill ${esc(gc)}">${esc(gl)}</span>${why}</span></td>
+          <td data-label="Last check passed">${g.verified_at ? esc(since(g.verified_at)) : '<span class="muted">Not yet</span>'}</td>
+          <td data-label="Now">${now}</td></tr>`;
+      }).join('');
+  const across = dropped > 0 ? `, across ${wallets} ${wallets === 1 ? 'customer' : 'customers'}` : '';
+  return `<div class="hm">
+    <div class="hm-h">
+      <div class="hm-t"><span class="hm-name">${esc(m.label)}</span><span class="pill ${esc(cls)}">${esc(label)}</span>${m.draining ? '<span class="badge">Taking no new rentals</span>' : ''}</div>
+      ${action}
+    </div>
+    <div class="facts">${facts}</div>
+    ${hint === '' ? '' : `<p class="tiny hm-note">${esc(hint)}</p>`}
+    <div class="tbl-scroll"><table class="tbl stack">
+      <thead><tr><th>GPU</th><th>Sold as</th><th>State</th><th>Last check passed</th><th>Now</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <p class="hm-rec">${esc(`${count(record.rentals_started_count)} rentals started · ${count(record.rentals_completed_count)} completed · ${dropped} dropped${across}`)}</p>
+  </div>`;
+}
+
+function paintHostMachines() {
+  $('#hostMachines').innerHTML = hst.machines.length === 0
+    ? '<p class="empty">No machines yet. Create a token and install the agent, below: the machine shows here once it registers.</p>'
+    : hst.machines.map(hostMachineBlock).join('');
+}
+
+function paintHostTokens() {
+  const rows = hst.tokens;
+  $('#hostTokens').innerHTML = rows.length === 0
+    ? '<tr><td colspan="6" class="empty">No host tokens yet. Create one for each machine, above.</td></tr>'
+    : rows.map((t) => {
+        const machine = t.machine_id ? hst.machines.find((m) => m.id === t.machine_id) : undefined;
+        const [label, cls] = t.revoked_at ? ['Revoked', ''] : t.machine_id ? ['Live', 'up'] : ['Waiting for its agent', 'wait'];
+        const bound = machine ? esc(machine.label)
+          : t.machine_id ? `<span class="mono">${esc(short(t.machine_id))}</span>` : '<span class="muted">Not registered yet</span>';
+        return `<tr>
+          <td class="lead wrap">${esc(t.label)}<span class="sub">created ${esc(when(t.created_at))}</span></td>
+          <td class="mono" data-label="Token">${esc(t.token_prefix)}…</td>
+          <td class="wrap" data-label="Machine">${bound}</td>
+          <td data-label="Last used">${t.last_used_at ? esc(since(t.last_used_at)) : '<span class="muted">Never</span>'}</td>
+          <td data-label="Status"><span class="pill ${esc(cls)}">${esc(label)}</span></td>
+          <td class="act">${t.revoked_at ? '' : `<button class="btn btn-danger btn-sm" type="button" data-revoke="${esc(t.id)}">Revoke</button>`}</td></tr>`;
+      }).join('');
+  $('#tokGo').disabled = hst.me?.state !== 'active';
+}
+
+function paintHostEarnings() {
+  const e = hst.earnings ?? hst.me?.earnings ?? {};
+  const figures = { '#heOwed': e.owed_uc, '#heMaturing': e.maturing_uc, '#heHeld': e.held_uc, '#heRequested': e.requested_uc, '#hePayable': e.payable_uc, '#heInFlight': e.in_flight_uc, '#hePaid': e.paid_uc };
+  for (const [sel, uc] of Object.entries(figures)) $(sel).textContent = usd(uc);
+  $('#heShare').textContent = pct(hst.me?.share_bps);
+  const rentals = Array.isArray(hst.earnings?.rentals) ? hst.earnings.rentals : [];
+  $('#hostRentals').innerHTML = rentals.length === 0
+    ? '<tr><td colspan="7" class="empty">No rentals yet. Each rental on one of your GPUs shows here, with what the customer was charged and your share of it.</td></tr>'
+    : rentals.map((r) => {
+        const payable = r.matured ? '<span class="pill up">Payable</span>'
+          : r.matures_at ? `<span class="pill wait">From ${esc(when(r.matures_at))}</span>` : '<span class="pill">After it ends</span>';
+        return `<tr>
+          <td class="lead"><span class="name">${esc(typeName(r.machine_class))}</span><span class="sub">${esc(r.job_id)}</span></td>
+          <td data-label="Started">${r.started_at ? esc(when(r.started_at)) : '<span class="muted">Never answered</span>'}</td>
+          <td data-label="Ended">${r.ended_at ? esc(when(r.ended_at)) : '<span class="pill up">Running</span>'}</td>
+          <td class="num" data-label="Billed">${esc(dur(r.billed_seconds))}</td>
+          <td class="num" data-label="Customer charged">${esc(usd(r.charged_uc))}</td>
+          <td class="num" data-label="Your share"><span>${esc(usd(r.host_share_uc))}<span class="sub">${esc(pct(r.share_bps))}</span></span></td>
+          <td data-label="Payable">${payable}</td></tr>`;
+      }).join('');
+}
+
+function paintHostPayouts() {
+  const rows = hst.requests;
+  $('#hostPayouts').innerHTML = rows.length === 0
+    ? '<tr><td colspan="5" class="empty">No payout requests yet.</td></tr>'
+    : rows.map((p) => {
+        const [label, cls] = PAYOUT_STATE[p.state] ?? [String(p.state ?? ''), ''];
+        const decision = p.decision_note ? `<span class="sub">${esc(p.decision_note)}</span>` : '';
+        const mail = OPEN_PAYOUT.has(p.state) ? `<a class="btn btn-secondary btn-sm" href="${esc(payoutMail(p))}">Email the operator</a>` : '';
+        return `<tr>
+          <td class="lead">${esc(when(p.requested_at))}<span class="sub">${esc(p.id)}</span></td>
+          <td class="num" data-label="Amount">${esc(usd(p.amount_uc))}</td>
+          <td class="wrap" data-label="Status"><span><span class="pill ${esc(cls)}">${esc(label)}</span>${decision}</span></td>
+          <td data-label="Decided">${p.decided_at ? esc(when(p.decided_at)) : '<span class="muted">Not yet</span>'}</td>
+          <td class="act">${mail}</td></tr>`;
+      }).join('');
+
+  /* Why the request button is off, said rather than left greyed out. The server decides. */
+  const e = hst.earnings ?? hst.me?.earnings ?? {};
+  const min = Number.isSafeInteger(hst.me?.payout_minimum_uc) ? hst.me.payout_minimum_uc : 0;
+  const payable = Number.isSafeInteger(e.payable_uc) ? e.payable_uc : 0;
+  const open = rows.find((p) => OPEN_PAYOUT.has(p.state));
+  let why = '';
+  if (hst.me?.state === 'closed') why = 'A closed host cannot request a payout here.';
+  else if (open) why = `One request at a time: ${open.id} is ${open.state === 'approved' ? 'approved and being sent' : 'waiting for the operator'}.`;
+  else if (payable < min) why = `Payouts start at ${wholeUsd(min)}, and ${usd(payable)} is payable now. Earnings become payable as they mature.`;
+  $('#payGo').disabled = why !== '';
+  note('#payWhy', why === '' ? '' : `<p class="tiny" style="margin-top:10px">${esc(why)}</p>`);
+  $('#payAddr').textContent = state.address ?? '';
+  $('#payMin').textContent = `At least ${wholeUsd(min)} at a time, and one request at a time.`;
+  const input = $('#payAmt');
+  if (input.dataset.touched !== '1') input.value = payable > 0 ? usd(payable).replace(/[$,]/g, '') : '';
+}
+
+/* Polled only while something is changing: a token waiting for its agent, a machine or a
+   GPU being checked, a GPU rented (its earnings move), a payout request being decided.
+   A settled page sends no requests. */
+function hostMoving() {
+  return hst.tokens.some((t) => !t.revoked_at && !t.machine_id)
+    || hst.machines.some((m) => m.state === 'verifying' || (Array.isArray(m.gpus) && m.gpus.some((g) => g.state === 'unverified' || g.rented)))
+    || hst.requests.some((p) => OPEN_PAYOUT.has(p.state));
+}
+
+function pollHost() {
+  const want = Boolean(state.token) && hst.status === 'host' && location.hash === '#host' && hostMoving();
+  if (want && hst.timer === null) {
+    hst.timer = setInterval(async () => {
+      if (document.visibilityState !== 'visible' || hst.loading) return;
+      hst.ticks += 1;
+      await Promise.all([loadHostMachines(), loadHostTokens(), ...(hst.ticks % 4 === 0 ? [loadHostEarnings(), loadHostPayouts()] : [])]);
+      if (hst.status === 'host') paintHost();
+    }, HOST_POLL_MS);
+  }
+  if (!want && hst.timer !== null) { clearInterval(hst.timer); hst.timer = null; }
+  $('#hostPollHint').textContent = hst.timer === null ? '' : 'Updates every 15 seconds while something is changing';
+}
+
+/* Revoking ends rentals, so it is asked twice; nothing else here is. */
+function confirmAction({ title, body, confirm }) {
+  const dlg = $('#confirmDlg');
+  $('#confirmTitle').textContent = title;
+  note('#confirmBody', body);
+  $('#confirmGo').textContent = confirm;
+  dlg.returnValue = '';
+  return new Promise((resolve) => {
+    const go = () => dlg.close('confirm');
+    $('#confirmGo').addEventListener('click', go);
+    dlg.addEventListener('close', () => {
+      $('#confirmGo').removeEventListener('click', go);
+      resolve(dlg.returnValue === 'confirm');
+    }, { once: true });
+    dlg.showModal();
+  });
+}
+
+/* The agent's configuration, filled in from what the host types. It never leaves this
+   page: the file is copied by hand onto the machine. A field left empty stays a
+   placeholder the agent refuses by name, rather than a default that might be wrong. */
+function agentConfig() {
+  const int = (sel) => (/^\d{1,6}$/.test($(sel).value.trim()) ? Number($(sel).value.trim()) : null);
+  /* The agent takes a label of printable ASCII, at most 64 characters. */
+  const label = $('#tokLabel').value.replace(/[^\x20-\x7e]/g, '').trim().slice(0, 64) || 'machine';
+  return JSON.stringify({
+    api_url: location.origin,
+    public_ipv4: $('#cfgIp').value.trim() || 'your public IPv4 address',
+    ssh_port_first: int('#cfgFirst') ?? 'the first port of your range',
+    ssh_port_last: int('#cfgLast') ?? 'the last port of your range',
+    gpus: 'all',
+    reserve_vcpus: 2,
+    reserve_ram_gb: 8,
+    uplink_mbps: int('#cfgUp') ?? 'your upload speed in Mbps',
+    label,
+  }, null, 2);
+}
+function paintAgentConfig() { $('#cfgJson').textContent = agentConfig(); }
+for (const sel of ['#cfgIp', '#cfgFirst', '#cfgLast', '#cfgUp', '#tokLabel']) $(sel).addEventListener('input', paintAgentConfig);
+
+function payoutTrouble(error) {
+  const d = error?.details ?? {};
+  switch (error?.code) {
+    case 'host_payout_below_minimum': return `A payout is at least ${wholeUsd(d.minimum_uc ?? hst.me?.payout_minimum_uc)}.`;
+    case 'host_payout_exceeds_payable': return `You can request up to ${usd(d.payable_uc ?? 0)} now: ${usd(d.maturing_uc ?? 0)} is still maturing${(d.held_uc ?? 0) > 0 ? ` and ${usd(d.held_uc)} is held for a dispute` : ''}.`;
+    case 'host_payout_in_flight': return 'One payout request at a time. Wait for the open one to be decided.';
+    case 'host_suspended': return `This host cannot request a payout here. Write to ${OPERATOR_EMAIL}.`;
+    case 'validation_failed': return 'Enter an amount in dollars, like 25.00.';
+    default: return error?.message ?? 'The request was refused.';
+  }
+}
+
+$('#hostError').addEventListener('click', (e) => {
+  if (e.target.closest('[data-host-retry]')) { hst.status = 'unknown'; loadHost(); }
+});
+
+$('#joinAccept').addEventListener('change', () => { $('#joinGo').disabled = !$('#joinAccept').checked; });
+$('#joinGo').addEventListener('click', async () => {
+  if (!state.token || !$('#joinAccept').checked) return;
+  $('#joinGo').disabled = true;
+  note('#joinNote', '');
+  const r = await api('POST', '/v1/host', { token: state.token, body: { terms_version: HOST_TERMS_VERSION } });
+  const code = r.body?.error?.code;
+  /* Already a host is a host: show it, rather than an error about a wallet that is fine. */
+  if (r.status === 201 || code === 'conflict') {
+    if (r.status === 201) { log(`host ${r.body.id} created`, 'ok'); toast('You are a host. Add a machine to start.'); }
+    hst.status = 'unknown';
+    await loadHost();
+    return;
+  }
+  note('#joinNote', callout('err', esc(JOIN_TROUBLE[code] ?? r.body?.error?.message ?? 'The request was refused.')));
+  $('#joinGo').disabled = !$('#joinAccept').checked;
+});
+
+$('#tokGo').addEventListener('click', async () => {
+  const label = $('#tokLabel').value.trim() || 'host agent';
+  $('#tokGo').disabled = true;
+  note('#tokSecret', '');
+  const r = await api('POST', '/v1/host/tokens', { token: state.token, body: { label } });
+  $('#tokGo').disabled = hst.me?.state !== 'active';
+  if (r.status !== 201 || typeof r.body?.secret !== 'string') {
+    const code = r.body?.error?.code;
+    const why = r.status === 201 ? 'The token was made, but its secret did not come back. Revoke it and create another.'
+      : (TOKEN_TROUBLE[code] ?? r.body?.error?.message ?? 'The token was refused.');
+    note('#tokSecret', callout('err', esc(why)));
+    await loadHostTokens();
+    paintHost();
+    return;
+  }
+  /* Shown once, as the API key is. The command that stores it reads it from the terminal,
+     so it never lands in a shell's history or in a process list. */
+  const secret = r.body.secret;
+  const write = 'install -d -m 0755 /etc/watt-agent && install -m 0600 /dev/null /etc/watt-agent/token && cat > /etc/watt-agent/token';
+  note('#tokSecret', callout('warn', `<strong>Copy this token now. It is shown once and never stored.</strong>
+    <div class="cmd"><code>${esc(secret)}</code><button class="copy" type="button" data-copy="${esc(secret)}">Copy</button></div>
+    <div class="tiny" style="margin-top:10px">On the machine, as root, put it where the agent reads it, readable by root alone. Run this, paste the token, press Enter, then Ctrl-D:</div>
+    <div class="cmd"><code>${esc(write)}</code><button class="copy" type="button" data-copy="${esc(write)}">Copy</button></div>
+    <div class="facts"><span>prefix ${esc(r.body.token?.token_prefix ?? '')}</span><span>for ${esc(r.body.token?.label ?? label)}</span><span>binds to the first machine that registers with it</span></div>`));
+  log('host token created. The server keeps only its digest.', 'ok');
+  paintAgentConfig();
+  await loadHostTokens();
+  paintHost();
+});
+
+$('#hostTokens').addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-revoke]');
+  if (!button) return;
+  const token = hst.tokens.find((t) => t.id === button.dataset.revoke);
+  if (!token) return;
+  const machine = token.machine_id ? hst.machines.find((m) => m.id === token.machine_id) : undefined;
+  const body = token.machine_id
+    ? `<p>${machine ? `<strong>${esc(machine.label)}</strong>` : 'The machine it is bound to'} goes offline at once, and its running rentals end now, billed only for the seconds WATT confirmed. Take the machine offline first, and wait for its rentals to end.</p>
+       <p class="tiny" style="margin-top:10px">A new token registered from the same address takes the machine back.</p>`
+    : '<p>No machine has registered with this token, so nothing else changes.</p>';
+  if (!(await confirmAction({ title: `Revoke ${token.label}?`, body, confirm: 'Revoke token' }))) return;
+  button.disabled = true;
+  const r = await api('DELETE', `/v1/host/tokens/${encodeURIComponent(token.id)}`, { token: state.token });
+  if (r.status === 204) toast('Token revoked.');
+  else toast(`Revoke refused: ${r.body?.error?.message ?? r.status}`, true);
+  await Promise.all([loadHostTokens(), loadHostMachines()]);
+  paintHost();
+});
+
+$('#hostMachines').addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-drain],[data-resume]');
+  if (!button) return;
+  button.disabled = true;
+  const drain = button.dataset.drain !== undefined;
+  const id = encodeURIComponent(button.dataset.drain ?? button.dataset.resume ?? '');
+  const r = drain
+    ? await api('POST', `/v1/host/machines/${id}/drain`, { token: state.token })
+    : await api('POST', `/v1/host/machines/${id}/resume`, { token: state.token });
+  if (r.status === 200) toast(r.body?.draining ? 'This machine takes no new rentals. Running ones finish.' : 'This machine takes rentals again.');
+  else toast(`Refused: ${r.body?.error?.message ?? r.status}`, true);
+  await loadHostMachines();
+  paintHost();
+});
+
+$('#payAmt').addEventListener('input', () => { $('#payAmt').dataset.touched = '1'; });
+$('#payGo').addEventListener('click', async () => {
+  const amountUc = dollarsToUc($('#payAmt').value);
+  if (amountUc === null || amountUc < 1) { note('#payNote', callout('err', 'Enter an amount in dollars, like 25.00.')); return; }
+  $('#payGo').disabled = true;
+  note('#payNote', '');
+  const r = await api('POST', '/v1/host/payout-requests', { token: state.token, body: { amount_uc: amountUc } });
+  if (r.status === 201) {
+    const p = r.body;
+    $('#payAmt').dataset.touched = '';
+    note('#payNote', callout('good', `<strong>Requested ${esc(usd(p.amount_uc))} as ${esc(p.id)}.</strong> The operator reviews every payout and sends it by hand. Now email ${esc(OPERATOR_EMAIL)} with the request's id, so the operator knows to look at it.
+      <div class="row"><a class="btn btn-primary btn-sm" href="${esc(payoutMail(p))}">Email the operator</a><span class="mono tiny">${esc(p.id)}</span></div>`));
+    toast('Payout requested. Email the operator so it is looked at.');
+  } else {
+    note('#payNote', callout('err', esc(payoutTrouble(r.body?.error))));
+  }
+  await Promise.all([loadHostEarnings(), loadHostPayouts()]);
+  paintHost();
+});
+
+/* Copy buttons on the Host tab: a value in the button, or the text of a block it names. */
+$('#view-host').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-copy],[data-copy-of]');
+  if (!button) return;
+  const text = button.dataset.copy ?? document.getElementById(button.dataset.copyOf ?? '')?.textContent ?? '';
+  navigator.clipboard?.writeText(text);
+  button.textContent = 'Copied';
+  setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+});
+
+/* ------------------------------------------------------------------ *
+ * Start.                                                              *
+ * ------------------------------------------------------------------ */
+$('#reqCopy').innerHTML = $('#reqList').innerHTML;
+paintAgentConfig();
+route();
+paintAuth();
+await health();
+await loadMachines();
+await restoreSession();
+
+/* Prices and availability once a minute, while the tab is in front; the freshness label
+   between those. */
+setInterval(() => { if (document.visibilityState === 'visible') loadMachines(); }, 60_000);
+setInterval(paintFreshness, 5_000);
+setInterval(health, 60_000);
+</script>
+</body>
+</html>

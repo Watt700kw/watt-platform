@@ -1,0 +1,16 @@
+// A fixture for scripts/guard-money.ts. Every line below is correct money code and the
+// guard must stay silent. Stored as .ts.txt so it is not typechecked or imported.
+const RATE_UC_PER_HOUR = 210_000;
+const SECONDS_PER_HOUR = 3600;
+const amount_uc = chargeAmount(RATE_UC_PER_HOUR * seconds, SECONDS_PER_HOUR);
+const credited_uc = creditAmount(numerator, denominator);
+const cost_uc = costAmount(numerator, denominator);
+const marginBps = (keptUc * 10_000) / collectedUc;
+const floored_uc = Math.floor(numerator / SECONDS_PER_HOUR);
+const ceiled_uc = Math.ceil(numerator / SECONDS_PER_HOUR);
+const displayRate = 0.21; // money-guard:allow display copy for the price table, never computed
+// Prose that names a decimal is not a decimal. The guard strips comments and string
+// bodies before testing, which is why a reference like §2.1 or §3.2 is silent — and the
+// underscore fix widened what counts as a literal, so this is worth a fixture line.
+const whereItIsWritten = 'see spec/ledger.md §2.1 and §3.2 for the 2.5 measurement';
+const notALiteral = someObject.prop.name;

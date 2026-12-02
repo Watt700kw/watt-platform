@@ -1,0 +1,1049 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WATT — Compute by the second</title>
+<meta name="description" content="Rent one machine for nine seconds or nine hours at the same rate, or pay for one picture. Prices on the page, receipts sealed every hour, books live.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFB224' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M6.5 15.5l3.5-6 3 3.5 4.5-6'/%3E%3C/svg%3E">
+<script>document.documentElement.classList.add("js")</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ──────────────────────────────────────────────────────────────────────────
+   TOKENS
+   Dark is the default theme, not a response to the operating system.
+   Four values differ from the brand sheet, each by the smallest step that
+   reaches WCAG AA 4.5:1 on the backgrounds it is actually used on. The
+   original is noted beside each one.
+   ────────────────────────────────────────────────────────────────────────── */
+:root,
+:root[data-theme="dark"] {
+  --bg:          #0A0B0D;
+  --bg-raise:    #111317;
+  --bg-sunken:   #07080A;
+  --bg-veil:     rgb(10 11 13 / 0.8);
+  --line:        #1E2128;
+  --line-soft:   #16191F;
+  --ink:         #E9EAEC;
+  --ink-2:       #9AA0A8;
+  --ink-3:       #787F89;   /* sheet: #666C75 — 3.51:1, below AA */
+  --action:      #2F6AFD;   /* sheet: #2F6BFF — white on it is 4.499:1 */
+  --action-text: #6E9BFF;   /* the same blue, link-weight on dark */
+  --action-ink:  #FFFFFF;
+  --live:        #FFB224;
+  --up:          #3DD68C;
+  --down:        #FF5F56;
+  --inset:       inset 0 1px 0 rgb(255 255 255 / 0.04);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; } /* tokens above already hold */
+}
+:root[data-theme="light"] {
+  --bg:          #FBFAF8;
+  --bg-raise:    #FFFFFF;
+  --bg-sunken:   #F4F2EE;
+  --bg-veil:     rgb(251 250 248 / 0.8);
+  --line:        #E5E2DB;
+  --line-soft:   #EFEDE7;
+  --ink:         #15171A;
+  --ink-2:       #5E646D;
+  --ink-3:       #696D74;   /* sheet: #8A9098 — 2.88:1, below AA */
+  --action:      #1F4FE0;
+  --action-text: #1F4FE0;
+  --action-ink:  #FFFFFF;
+  --live:        #9F5E00;   /* sheet: #A66200 — 4.30:1 on sunken */
+  --up:          #207C50;   /* sheet: #3DD68C — 1.68:1 on sunken */
+  --down:        #BD443E;   /* sheet: #FF5F56 — 2.67:1 on sunken */
+  --inset:       none;
+  color-scheme: light;
+}
+
+:root {
+  --sans: "Instrument Sans", "Geist", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --serif: "Instrument Serif", Georgia, serif;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --sec: 128px;
+  --gut: 24px;
+  --max: 1180px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: clamp(16px, 1.1vw, 16.5px);
+  line-height: 1.62;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 500; }
+h1 { font-size: clamp(40px, 7vw, 76px); line-height: 0.95; letter-spacing: -0.035em; }
+h2 { font-size: clamp(28px, 4vw, 44px); line-height: 1.05; letter-spacing: -0.025em; }
+h3 { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.3; letter-spacing: -0.01em; }
+p  { margin: 0; }
+
+.lead {
+  font-size: clamp(17px, 1.5vw, 19px);
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+  color: var(--ink-2);
+  max-width: 52ch;
+}
+.body { max-width: 68ch; }
+.small { font-size: 14px; line-height: 1.5; }
+
+/* every digit on the page lives here */
+.n, .mono, .label, .data, table, code, pre,
+.spec-no, .spec-num, .cell b, .fig, .copy, .defs dt, .tbl-foot, .slip {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: 0.01em;
+}
+.n { font-size: 0.94em; }
+.label {
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+.data { font-size: 13px; line-height: 1.4; }
+
+a { color: var(--action-text); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--gut); }
+.g12 { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--gut); }
+.sec { padding: var(--sec) 0; }
+section[id] { scroll-margin-top: 64px; }
+@media (max-width: 720px) { section[id] { scroll-margin-top: 128px; } }
+.rule { border: 0; border-top: 1px solid var(--line); margin: 0; }
+
+/* ── buttons ─────────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--sans); font-size: 14px; font-weight: 500;
+  letter-spacing: -0.005em;
+  height: 40px; padding: 0 16px;
+  border-radius: 6px; border: 1px solid transparent;
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: background 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
+}
+.btn:hover { text-decoration: none; }
+.btn-1 { background: var(--action); color: var(--action-ink); box-shadow: var(--inset); }
+.btn-1:hover { background: color-mix(in srgb, var(--action) 86%, var(--ink)); }
+.btn-2 { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn-2:hover { background: var(--bg-raise); border-color: var(--ink-3); }
+.btn-s { height: 32px; padding: 0 12px; font-size: 13px; }
+.lnk { font-size: 14px; color: var(--action-text); }
+
+/* ── nav ─────────────────────────────────────────────────────────────────── */
+.nav {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--bg-veil);
+  border-bottom: 1px solid transparent;
+  transition: border-color 160ms var(--ease), background 160ms var(--ease);
+}
+.nav.on { border-bottom-color: var(--line); background: var(--bg); }
+.nav-in {
+  max-width: var(--max); margin: 0 auto; padding: 0 var(--gut);
+  height: 56px; display: flex; align-items: center; gap: 24px;
+}
+.mark {
+  font-size: 17px; font-weight: 500; letter-spacing: -0.02em;
+  color: var(--ink); text-decoration: none;
+}
+.mark:hover { text-decoration: none; }
+.brand { display: flex; align-items: center; gap: 8px; }
+.dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--live); flex: none; }
+.dot-l { color: var(--ink-3); }
+.nav-links { display: flex; gap: 24px; margin-left: auto; }
+.nav-links a { font-size: 14px; color: var(--ink-2); }
+.nav-links a:hover { color: var(--ink); text-decoration: none; }
+.nav-right { display: flex; align-items: center; gap: 12px; }
+.tt {
+  background: none; border: 0; padding: 4px; margin: 0; cursor: pointer;
+  color: var(--ink-2); display: inline-flex; border-radius: 6px;
+  transition: color 160ms var(--ease);
+}
+.tt:hover { color: var(--ink); }
+.tt svg { display: block; }
+
+/* ── mono blocks: receipt, booking, code ─────────────────────────────────── */
+.slip {
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 24px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: 0.01em;
+  box-shadow: var(--inset);
+}
+.slip-h { display: flex; justify-content: space-between; gap: 16px; color: var(--ink); }
+.slip-h .label { color: var(--ink); }
+.slip-r { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.slip-r dt { color: var(--ink-3); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.slip-r dd { margin: 0; color: var(--ink); text-align: right; }
+.slip hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+dl { margin: 0; }
+
+/* ── live strip ──────────────────────────────────────────────────────────── */
+.strip { background: var(--bg-sunken); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.strip-in {
+  max-width: var(--max); margin: 0 auto; padding: 0 var(--gut);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+}
+.cell {
+  height: 64px; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  padding-left: 16px; border-left: 1px solid var(--line);
+}
+.cell:first-child { border-left: 0; padding-left: 0; }
+.cell .label { color: var(--ink-3); }
+.cell b {
+  font-family: var(--mono); font-weight: 400; font-size: 19px; color: var(--ink);
+  font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; letter-spacing: 0.01em;
+}
+/* a meter that has not started shows no reading, rather than a reading of
+   something that did not happen */
+.cell b.pending { color: var(--ink-3); }
+
+/* ── specification rows (§ three ways in) ────────────────────────────────── */
+.spec { border-top: 1px solid var(--line); }
+.spec-row {
+  border-bottom: 1px solid var(--line);
+  padding: 48px 0;
+  display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--gut);
+  align-items: start;
+}
+.spec-no {
+  grid-column: 1 / span 1;
+  font-family: var(--mono); font-size: 13px; color: var(--ink-3);
+  letter-spacing: 0.01em; padding-top: 8px;
+}
+.spec-main { grid-column: 2 / span 6; }
+.spec-main h3 { margin-bottom: 12px; }
+.spec-main p { color: var(--ink-2); max-width: 56ch; }
+.spec-num {
+  grid-column: 9 / span 4; text-align: right;
+  font-family: var(--mono); font-size: 15px; color: var(--ink);
+  font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; letter-spacing: 0.01em;
+  padding-top: 4px;
+}
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ── the two Instrument Serif moments ────────────────────────────────────── */
+.quote {
+  font-family: var(--serif); font-weight: 400; font-style: italic;
+  font-size: clamp(26px, 3.4vw, 36px); line-height: 1.2; letter-spacing: -0.015em;
+  color: var(--ink); text-align: center;
+  margin: 160px auto; max-width: 22ch;
+}
+.close-q {
+  font-family: var(--serif); font-weight: 400; font-style: italic;
+  font-size: clamp(34px, 5.2vw, 56px); line-height: 1.05; letter-spacing: -0.025em;
+  color: var(--ink); margin: 0;
+}
+
+/* ── tables ──────────────────────────────────────────────────────────────── */
+.tbl-wrap { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg-raise); }
+/* the scroller is the clip boundary: `contain` stops wide table layout-overflow
+   from propagating up and widening the page at 360px */
+.tbl-scroll { overflow-x: auto; contain: paint; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+caption { text-align: left; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+thead th {
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500;
+  color: var(--ink-3); background: var(--bg-sunken); border-bottom: 1px solid var(--line);
+}
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+tbody tr { transition: background 120ms var(--ease); }
+tbody tr:hover { background: var(--bg-sunken); }
+td.num, th.num { text-align: right; }
+td.live { color: var(--live); }
+td.act { text-align: right; }
+tbody th { font-weight: 400; color: var(--ink); }
+
+/* ── hairline boxes ──────────────────────────────────────────────────────── */
+.boxes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gut); margin-top: 24px; align-items: start; }
+.box { border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
+.box h3 { margin-bottom: 8px; }
+.box p { color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.figs { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
+.fig { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.fig span:first-child { color: var(--ink-3); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.fig span:last-child { color: var(--ink); }
+.pending-line { color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+
+/* ── token rows (§ $WATT) ────────────────────────────────────────────────── */
+.defs { border-top: 1px solid var(--line); margin-top: 32px; }
+.defs > div {
+  border-bottom: 1px solid var(--line); padding: 24px 0;
+  display: grid; grid-template-columns: 112px 1fr; gap: var(--gut);
+}
+.defs dt { color: var(--ink-3); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; padding-top: 4px; }
+.defs dd { margin: 0; color: var(--ink-2); max-width: 64ch; }
+
+/* ── code ────────────────────────────────────────────────────────────────── */
+.code { position: relative; }
+.code pre { margin: 0; white-space: pre; overflow-x: auto; }
+.code .out { color: var(--ink-2); }
+.code .px { color: var(--live); }
+.code .cmt { color: var(--ink-3); }
+.copy {
+  position: absolute; top: 12px; right: 12px;
+  background: var(--bg-raise); border: 1px solid var(--line); color: var(--ink-2);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 4px 8px; border-radius: 6px; cursor: pointer;
+  transition: color 120ms var(--ease), border-color 120ms var(--ease);
+}
+.copy:hover { color: var(--ink); border-color: var(--ink-3); }
+.three-lines { margin-top: 32px; }
+.three-lines p { padding: 12px 0; border-bottom: 1px solid var(--line-soft); max-width: 48ch; }
+.three-lines p:first-child { border-top: 1px solid var(--line-soft); }
+
+/* ── questions ───────────────────────────────────────────────────────────── */
+details { border-bottom: 1px solid var(--line); }
+details:first-of-type { border-top: 1px solid var(--line); }
+summary {
+  list-style: none; cursor: pointer; padding: 16px 0;
+  display: flex; align-items: baseline; gap: 16px;
+  font-size: clamp(16px, 1.3vw, 17px); font-weight: 500; letter-spacing: -0.01em;
+  transition: color 160ms var(--ease);
+}
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: var(--action-text); }
+summary .pl {
+  margin-left: auto; font-family: var(--mono); color: var(--ink-3); flex: none;
+  transition: transform 180ms var(--ease); font-size: 15px; line-height: 1;
+}
+details[open] summary .pl { transform: rotate(45deg); }
+details > div { padding: 0 0 24px; color: var(--ink-2); max-width: 64ch; }
+
+/* ── comparison ──────────────────────────────────────────────────────────── */
+.cmp td, .cmp th { white-space: normal; }
+.cmp td { font-family: var(--sans); font-size: 15px; letter-spacing: 0; }
+.cmp td:first-child { color: var(--ink-3); width: 50%; }
+.cmp td:last-child { color: var(--ink); }
+.cmp thead th:first-child { color: var(--ink-3); }
+.cmp thead th:last-child { color: var(--ink); }
+
+/* ── closing + footer ────────────────────────────────────────────────────── */
+.close { background: var(--bg-sunken); border-top: 1px solid var(--line); padding: 180px 0; text-align: center; }
+.foot { border-top: 1px solid var(--line); padding: 48px 0 32px; }
+.foot-g { display: grid; grid-template-columns: 1fr auto; gap: var(--gut); }
+.foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.foot a { color: var(--ink-2); font-size: 14px; }
+.foot a:hover { color: var(--ink); text-decoration: none; }
+.foot-base { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line-soft); color: var(--ink-3); font-size: 12px; }
+
+/* ── reveal ──────────────────────────────────────────────────────────────── */
+.js .rv { opacity: 0; transform: translateY(12px); }
+.js .rv.in { opacity: 1; transform: none; transition: opacity 180ms var(--ease), transform 180ms var(--ease); }
+
+/* ── responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  :root { --sec: 96px; }
+  .boxes, .foot-g { grid-template-columns: 1fr; }
+  .quote { margin: 96px auto; }
+  .close { padding: 120px 0; }
+}
+@media (max-width: 720px) {
+  :root { --sec: 72px; --gut: 16px; }
+  .nav-in { height: auto; flex-wrap: wrap; padding-top: 8px; padding-bottom: 0; row-gap: 0; column-gap: 12px; }
+  .nav-right { margin-left: auto; }
+  .nav-links {
+    order: 3; width: 100%; margin: 8px 0 0; padding: 8px 0;
+    border-top: 1px solid var(--line-soft); gap: 16px; justify-content: space-between;
+  }
+  .nav-links a { font-size: 13px; }
+  .strip-in { grid-template-columns: 1fr 1fr; }
+  .cell { padding-left: 16px; border-top: 1px solid var(--line); }
+  .cell:first-child, .cell:nth-child(2) { border-top: 0; }
+  .cell:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .spec-row { padding: 48px 0; grid-template-columns: 24px 1fr; gap: 12px; }
+  .spec-no { grid-column: 1; padding-top: 4px; }
+  .spec-main { grid-column: 2; }
+  .spec-num { grid-column: 2; text-align: left; margin-top: 12px; }
+  .quote { margin: 64px auto; }
+  .close { padding: 96px 0; }
+  .defs > div { grid-template-columns: 1fr; gap: 8px; }
+  th, td { padding: 12px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js .rv { opacity: 1; transform: none; }
+  * { transition-duration: 1ms !important; animation: none !important; }
+  details[open] summary .pl { transform: rotate(45deg); }
+}
+
+/* ── hero ────────────────────────────────────────────────────────────────── */
+.hero { position: relative; padding: 96px 0 128px; overflow: hidden; }
+/* the one permitted gradient on this page: --action at 6%, no visible edge */
+/* anchored to the content column, so it stays behind the h1 at every width */
+.hero-in::before {
+  content: ""; position: absolute; pointer-events: none; z-index: -1;
+  width: 900px; height: 520px; left: -140px; top: -40px;
+  background: radial-gradient(ellipse at center, rgb(47 106 253 / 0.06) 0%, rgb(47 106 253 / 0) 68%);
+}
+.hero-in { position: relative; }
+.hero-copy { grid-column: 1 / span 8; }
+.hero-slip { grid-column: 9 / span 4; align-self: start; }
+.hero h1 { margin: 16px 0 24px; }
+.hero .label { color: var(--ink-3); display: block; }
+.hero .lead { margin-bottom: 32px; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; }
+.sub { margin-top: 16px; color: var(--ink-3); font-size: 14px; }
+
+@media (max-width: 960px) {
+  .hero { padding: 64px 0 96px; }
+  .hero-copy { grid-column: 1 / span 12; }
+  .hero-slip { grid-column: 1 / span 12; max-width: 420px; margin-top: 48px; }
+  .hero-in::before { width: 620px; height: 420px; left: -120px; }
+}
+/* on a phone the receipt is the first price, so the hero is tightened to keep
+   it within the first screen */
+@media (max-width: 720px) {
+  .hero { padding: 32px 0 64px; }
+  .hero h1 { margin: 12px 0 16px; }
+  .hero .lead { margin-bottom: 24px; }
+  .hero .sub { margin-top: 12px; }
+  .hero-slip { margin-top: 24px; }
+  .hero-slip .slip { padding: 16px; }
+  .hero-slip .slip hr { margin: 8px 0; }
+  .hero-slip .slip-r { padding: 4px 0; }
+}
+
+/* ── section heads ───────────────────────────────────────────────────────── */
+.head { max-width: 68ch; }
+.head h2 { margin-bottom: 16px; }
+.head .label { color: var(--ink-3); display: block; margin-bottom: 24px; }
+.after { margin-top: 24px; color: var(--ink-3); font-size: 14px; }
+.stack-32 { margin-top: 32px; }
+.stack-48 { margin-top: 48px; }
+.stack-24 { margin-top: 24px; }
+.cap { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 12px; }
+.watt-top { align-items: start; }
+.watt-head { grid-column: 1 / span 7; }
+.watt-slip { grid-column: 9 / span 4; }
+@media (max-width: 960px) {
+  .watt-head, .watt-slip { grid-column: 1 / span 12; }
+  .watt-slip { max-width: 420px; margin-top: 32px; }
+}
+.slip-code { max-width: 620px; }
+.not-live { color: var(--ink-2); max-width: 60ch; }
+.disclaim { margin-top: 24px; color: var(--ink-3); font-size: 14px; max-width: 64ch; }
+</style>
+</head>
+<body>
+
+<!-- 1 ─ NAV ────────────────────────────────────────────────────────────────── -->
+<header class="nav" id="nav">
+  <div class="nav-in">
+    <div class="brand">
+      <a class="mark" href="#top">watt</a>
+    </div>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#prices">Prices</a>
+      <a href="#receipts">Receipts</a>
+      <a href="#watt">$WATT</a>
+      <a href="#questions">Docs</a>
+    </nav>
+    <div class="nav-right">
+      <button class="tt" id="tt" type="button" aria-label="Switch to the light theme">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.25"></circle>
+          <path d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor" stroke="none"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- 2 ─ HERO ───────────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="wrap hero-in">
+    <div class="g12">
+      <div class="hero-copy">
+        <span class="label">Metered compute · settles on Robinhood Chain</span>
+        <h1>Compute by the second.</h1>
+        <p class="lead">
+          Rent one machine for nine seconds or nine hours — same rate, no rounding up.
+          Or skip the machine and pay for one picture, one clip, one voice.
+          No account. No contract. No monthly bill.
+        </p>
+        <div class="acts">
+          <a class="btn btn-1" href="#prices">See the prices →</a>
+        </div>
+        <p class="sub">No machines yet. Every price below is real, and it is what you pay
+          on the first day.</p>
+      </div>
+
+      <div class="hero-slip">
+        <div class="slip">
+          <div class="slip-h"><span class="label">Example receipt</span><span>#0a41f7</span></div>
+          <hr>
+          <dl>
+            <div class="slip-r"><dt>Machine</dt><dd>rtx 4090 · 24 gb</dd></div>
+            <div class="slip-r"><dt>Started</dt><dd>14:02:11 utc</dd></div>
+            <div class="slip-r"><dt>Stopped</dt><dd>14:02:20 utc</dd></div>
+            <div class="slip-r"><dt>Metered</dt><dd>9 seconds</dd></div>
+          </dl>
+          <hr>
+          <dl>
+            <div class="slip-r"><dt>Charged</dt><dd>$0.0014</dd></div>
+            <div class="slip-r"><dt>Sealed</dt><dd>hour 2026-11-27t14</dd></div>
+            <div class="slip-r"><dt>Proof</dt><dd>rh · 0x4f…c1</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 ─ LIVE STRIP ─────────────────────────────────────────────────────────── -->
+<section class="strip" aria-label="Rates, and the meter">
+  <div class="strip-in">
+    <div class="cell">
+      <span class="label">Cheapest machine</span>
+      <b id="v-cheap">$0.09 / hr</b>
+    </div>
+    <div class="cell">
+      <span class="label">One picture</span>
+      <b id="v-pic">$0.003</b>
+    </div>
+    <div class="cell">
+      <span class="label">Machines free now</span>
+      <b class="pending" id="v-free">—</b>
+    </div>
+    <div class="cell">
+      <span class="label">Metered, last 24h</span>
+      <b class="pending" id="v-met">—</b>
+    </div>
+  </div>
+</section>
+
+<!-- 4 ─ THREE WAYS IN ──────────────────────────────────────────────────────── -->
+<section class="sec">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>Three ways in.</h2>
+      <p class="lead">Pick how much of the machine you want to think about.</p>
+    </div>
+
+    <div class="spec stack-48">
+      <div class="spec-row rv">
+        <div class="spec-no">01</div>
+        <div class="spec-main">
+          <h3>Take the whole machine.</h3>
+          <p>You get one card to yourself and a way in. The meter starts when the machine
+             answers you, and stops when you close it. Nothing before, nothing after.</p>
+        </div>
+        <div class="spec-num">from $0.09 / hour</div>
+      </div>
+
+      <div class="spec-row rv">
+        <div class="spec-no">02</div>
+        <div class="spec-main">
+          <h3>Just take the output.</h3>
+          <p>One line of text in, one picture out. The price is printed on the button
+             before you press it. If it comes back broken, you are not charged.</p>
+        </div>
+        <div class="spec-num">from $0.003 each</div>
+      </div>
+
+      <div class="spec-row rv">
+        <div class="spec-no">03</div>
+        <div class="spec-main">
+          <h3>Let your software buy it.</h3>
+          <p>Give your assistant a daily budget. It buys its own compute and stays inside
+             the number. One switch stops it, and only you can reach the switch.</p>
+        </div>
+        <div class="spec-num">you set the cap</div>
+      </div>
+    </div>
+
+    <p class="quote">Nobody buys a power station to boil a kettle.</p>
+  </div>
+</section>
+
+<!-- 5 ─ THE METER IS PUBLIC ────────────────────────────────────────────────── -->
+<section class="sec" id="receipts" style="padding-top:0">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>The meter is public.</h2>
+      <p class="lead">Every charge is a line. Every hour, those lines are sealed and the
+        seal is published. You can check your own line against it yourself, and so can
+        anyone else.</p>
+    </div>
+
+    <div class="stack-48 rv">
+      <p class="cap">What one line looks like</p>
+      <div class="tbl-wrap">
+        <div class="tbl-scroll" tabindex="0">
+        <table>
+          <caption class="vh">An example of a single metered charge and the hourly seal it belongs to</caption>
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">What</th>
+              <th scope="col" class="num">Metered</th>
+              <th scope="col" class="num">Charged</th>
+              <th scope="col">Seal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">14:02:20</th><td>rtx 4090 · 9s</td><td class="num">9s</td><td class="num">$0.0014</td><td>0x4f…c1</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div class="boxes">
+        <div class="box">
+          <h3>The books go on screen.</h3>
+          <p>Revenue, spend and margin, updated every minute, on this page. Not a quarterly
+             post.</p>
+          <div class="figs">
+            <p class="pending-line">Nothing has been metered yet. The first machine to run
+              puts a number here, and it moves every minute after that.</p>
+          </div>
+        </div>
+        <div class="box">
+          <h3>Nothing is rounded in our favour.</h3>
+          <p>Balances are cut at the last ten-thousandth of a cent, never rounded up. A machine
+             that never starts is never charged. A broken output is free.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 ─ PRICES ─────────────────────────────────────────────────────────────── -->
+<section class="sec" id="prices">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>Prices.</h2>
+      <p class="lead">All of them. On the page. Per second for machines, per piece for outputs.</p>
+    </div>
+
+    <div class="stack-48 rv">
+      <p class="cap">Machines</p>
+      <div class="tbl-wrap">
+        <div class="tbl-scroll" tabindex="0">
+        <table>
+          <caption class="vh">Machine rental, priced per hour and per second</caption>
+          <thead>
+            <tr>
+              <th scope="col">Machine</th>
+              <th scope="col">Memory</th>
+              <th scope="col" class="num">Per hour</th>
+              <th scope="col" class="num">Per second</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">rtx 3060</th><td>12 gb</td><td class="num">$0.09</td><td class="num live">$0.0000266</td></tr>
+            <tr><th scope="row">rtx 3090</th><td>24 gb</td><td class="num">$0.31</td><td class="num live">$0.0000875</td></tr>
+            <tr><th scope="row">rtx 4090</th><td>24 gb</td><td class="num">$0.56</td><td class="num live">$0.0001555</td></tr>
+            <tr><th scope="row">a6000</th><td>48 gb</td><td class="num">$0.37</td><td class="num live">$0.0001027</td></tr>
+            <tr><th scope="row">l40s</th><td>48 gb</td><td class="num">$0.69</td><td class="num live">$0.0001916</td></tr>
+            <tr><th scope="row">a100</th><td>80 gb</td><td class="num">$1.13</td><td class="num live">$0.0003138</td></tr>
+            <tr><th scope="row">h100</th><td>80 gb</td><td class="num">$1.82</td><td class="num live">$0.0005055</td></tr>
+            <tr><th scope="row">h200</th><td>141 gb</td><td class="num">$3.65</td><td class="num live">$0.0010138</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack-32 rv">
+      <p class="cap">Outputs</p>
+      <div class="tbl-wrap">
+        <div class="tbl-scroll" tabindex="0">
+        <table>
+          <caption class="vh">Outputs, priced per piece</caption>
+          <thead>
+            <tr>
+              <th scope="col">Output</th>
+              <th scope="col">What you get</th>
+              <th scope="col" class="num">Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">picture · square</th><td>one image, 1024 × 1024</td><td class="num">$0.0030</td></tr>
+            <tr><th scope="row">picture · wide</th><td>one image, 1344 × 768</td><td class="num">$0.0030</td></tr>
+            <tr><th scope="row">picture · tall</th><td>one image, 768 × 1344</td><td class="num">$0.0030</td></tr>
+            <tr><th scope="row">clip</th><td>one clip, five seconds</td><td class="num">$0.0400</td></tr>
+            <tr><th scope="row">voice</th><td>one recording, per hundred words</td><td class="num">$0.0022</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      <p class="after">One balance pays for both. Top it up from <span class="n">$5</span>. Take back what you did not spend.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7 ─ $WATT ──────────────────────────────────────────────────────────────── -->
+<section class="sec" id="watt">
+  <div class="wrap">
+    <div class="g12 watt-top rv">
+      <div class="head watt-head">
+        <h2>$WATT.</h2>
+        <p class="lead">Book machine time ahead at a price you lock today. If your plans
+          change, sell the booking to whoever needs it. Nobody should eat a booking they
+          cannot use.</p>
+      </div>
+
+      <div class="watt-slip">
+      <div class="slip">
+        <div class="slip-h"><span class="label">Example booking</span><span>#4192</span></div>
+        <hr>
+        <dl>
+          <div class="slip-r"><dt>Machine</dt><dd>24 gb class</dd></div>
+          <div class="slip-r"><dt>Hours</dt><dd>500 hrs</dd></div>
+          <div class="slip-r"><dt>Rate locked</dt><dd>$0.350 / hr</dd></div>
+          <div class="slip-r"><dt>Going rate now</dt><dd>$0.560 / hr</dd></div>
+          <div class="slip-r"><dt>Window</dt><dd>jan → mar 2027</dd></div>
+        </dl>
+        <hr>
+        <dl>
+          <div class="slip-r"><dt>Locked</dt><dd>142,000 watt</dd></div>
+          <div class="slip-r"><dt>Transferable</dt><dd>yes</dd></div>
+        </dl>
+      </div>
+      </div>
+    </div>
+
+    <dl class="defs rv">
+        <div>
+          <dt>Book</dt>
+          <dd>Lock $WATT and book machine time for a window ahead: a number of hours, at a
+            rate fixed today. Bookings sit below the going rate because we buy them in bulk
+            and pass the difference on.</dd>
+        </div>
+        <div>
+          <dt>Sell</dt>
+          <dd>Plans changed. Sell the booking. It belongs to you, not to your account, so it
+            moves to whoever needs it. No cloud lets you do this.</dd>
+        </div>
+        <div>
+          <dt>Use</dt>
+          <dd>Use the hours and the $WATT behind them is destroyed. Supply falls with every
+            hour the world actually runs.</dd>
+        </div>
+        <div>
+          <dt>Buy back</dt>
+          <dd>Twenty cents of every dollar we collect buys $WATT on the open market and
+            destroys it. Every Friday. Every purchase will be linked here.</dd>
+        </div>
+        <div>
+          <dt>Earn</dt>
+          <dd>Thirty percent of all $WATT goes to the people who use the product, in
+            proportion to what they actually spend. There is no other way to get it early.
+            No private sale, no insider round.</dd>
+        </div>
+        <div>
+          <dt>Supply</dt>
+          <dd><span class="n">1,000,000,000</span>, fixed, and there is no way to make more.
+            Every wallet, every lockup and every release date will be linked here, not
+            described in a thread.</dd>
+        </div>
+    </dl>
+
+    <div class="stack-48 rv">
+      <p class="not-live">Not live yet. $WATT launches once the books above show real
+        money — bookings priced against rates you can already see, backed by machines
+        already running.</p>
+      <p class="disclaim">$WATT is for booking and using machine time. It is not a share in
+        anything, and it is not a promise of a return.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 ─ LET YOUR SOFTWARE BUY IT ───────────────────────────────────────────── -->
+<section class="sec">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>Let your software buy it.</h2>
+      <p class="lead">Your assistant asks what something costs, agrees, signs once, and
+        gets it. No account, no key, no card. It never spends past the number you set.</p>
+    </div>
+
+    <div class="stack-32 rv">
+      <div class="slip code slip-code">
+        <button class="copy" id="cp" type="button">Copy</button>
+<pre id="cpsrc" tabindex="0"><span class="cmt"># example session</span>
+
+agent.budget   $5.00 / day
+
+<span class="out">→</span> what does one wide picture cost?
+  <span class="px">$0.0030</span> · pay 0x7f…2a · quote good for 60s
+
+<span class="out">→</span> signed. go.
+  picture ready · 1344 × 768 · /p/0a41f7.png
+
+  charged      <span class="px">$0.0030</span>
+  spent today  $1.4820 of $5.0000</pre>
+      </div>
+
+      <div class="three-lines">
+        <p>It rents its own machine.</p>
+        <p>It stays inside the daily number.</p>
+        <p>You keep the only switch that stops it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 ─ THE OLD WAY / HERE ─────────────────────────────────────────────────── -->
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <h3 class="rv">What changes.</h3>
+    <div class="stack-24 rv">
+      <div class="tbl-wrap">
+        <table class="cmp">
+          <caption class="vh">How buying compute here differs from buying it anywhere else</caption>
+          <thead>
+            <tr>
+              <th scope="col">The old way</th>
+              <th scope="col">Here</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Sign up, verify, add a card</td><td>Connect a wallet, sign once</td></tr>
+            <tr><td>Monthly minimum</td><td>No minimum, from <span class="n">$5</span></td></tr>
+            <tr><td>Billed by the hour</td><td>Billed by the second</td></tr>
+            <tr><td>Trust the invoice</td><td>Check the receipt</td></tr>
+            <tr><td>Cancel by emailing support</td><td>Cancel by closing the machine</td></tr>
+            <tr><td>People only</td><td>Your software can buy on its own</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 ─ QUESTIONS ─────────────────────────────────────────────────────────── -->
+<section class="sec" id="questions" style="padding-top:0">
+  <div class="wrap">
+    <div class="head rv"><h2>Questions.</h2></div>
+    <div class="stack-32 rv">
+      <details>
+        <summary>What is this?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>Two things on one balance. Rent a whole graphics card by the second. Or send
+          one line of text and get one picture back. Every charge is a published line.</div>
+      </details>
+      <details>
+        <summary>What is a top-up worth?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>A top-up is dollars, not points. Put in <span class="n">$20</span> and you have <span class="n">$20</span> to spend. It works
+          on machines and on outputs. Take back what you did not spend, any time.</div>
+      </details>
+      <details>
+        <summary>How do I pay?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>Connect a wallet and sign once. We settle in USDG on Robinhood Chain. No card,
+          no account, no monthly bill. The first signature takes about twenty seconds.</div>
+      </details>
+      <details>
+        <summary>What comes with a machine?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>The whole card to yourself and a way in. Disk runs from <span class="n">120 gb</span> to <span class="n">1,000 gb</span> by
+          class. You also get an address of your own and full control of the box.</div>
+      </details>
+      <details>
+        <summary>What if a machine will not start?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>You are not charged. The meter starts when the machine answers you, not when
+          you ask for it. If it never answers, the supplier pays you one hour at the
+          quoted rate.</div>
+      </details>
+      <details>
+        <summary>What happens when the balance runs out?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>The machine closes and you keep the receipt. Outputs stop being made. Nothing
+          goes negative and no invoice follows. Top up from <span class="n">$5</span> and carry on.</div>
+      </details>
+      <details>
+        <summary>How does software use it?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>Your assistant asks a price, agrees, signs once, and gets the thing. You set a
+          daily cap in dollars and it cannot pass that number. One switch stops it, and
+          only you can reach the switch.</div>
+      </details>
+      <details>
+        <summary>What goes on-chain?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>Every hour of charges is sealed and the seal is published. Payments settle in
+          USDG on Robinhood Chain. Buybacks are published every Friday with a link to each
+          purchase. Your own line is checkable against the seal.</div>
+      </details>
+      <details>
+        <summary>Is the code open?<span class="pl" aria-hidden="true">+</span></summary>
+        <div>The contracts and the meter will be open, and their addresses will be
+          published here. This site is one file and you can read it today. The parts that
+          hold supplier keys stay closed.</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 11 ─ CLOSING + FOOTER ──────────────────────────────────────────────────── -->
+<section class="close">
+  <div class="wrap">
+    <p class="close-q">Stop buying cards.</p>
+    <p class="sub stack-24">The machines come next. The prices above are what they will
+      cost.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-g">
+      <div>
+        <a class="mark" href="#top">watt</a>
+        <p class="small" style="color:var(--ink-2);margin-top:8px">Metered compute. Settles on Robinhood Chain.</p>
+      </div>
+      <nav aria-label="Product">
+        <ul>
+          <li><a href="#prices">Prices</a></li>
+          <li><a href="#receipts">Receipts</a></li>
+          <li><a href="#watt">$WATT</a></li>
+        </ul>
+      </nav>
+    </div>
+    <p class="foot-base"><span class="n">2026</span> · $WATT buys and uses machine time. It is not a share, a
+      deposit, or a promise of a return, and the price of a booking can fall below what
+      you paid for it.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // ── DATA SOURCE ─────────────────────────────────────────────────────────
+  // The wiring point for the public meter. Nothing has been metered yet, so
+  // every reading here is null and the page shows no reading — it does not
+  // show a reading of something that did not happen.
+  //
+  // When the API exists, give these integer micro-credits (1_000_000 uc =
+  // $1.00, so one uc is a ten-thousandth of a cent) and a machine count, and
+  // paint() fills the strip and the books box. Nothing else on the page is
+  // driven from here: prices render in the markup so they survive script
+  // being off (§8).
+  const DATA = {
+    machinesFree: null,   // machines free right now
+    collectedUc:  null,   // metered, last 24h
+    paidOutUc:    null,   // paid to providers, last 24h
+    keptUc:       null    // kept, last 24h
+  };
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = s => document.querySelector(s);
+
+  const group = v => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+  // Ported from formatUc in test/harness/money.ts. Keep it in step with that.
+  //
+  // String slicing, not division, and it TRUNCATES. 1_999_999 uc shows as
+  // "$1.9999", never "$2.00". Showing someone more money than they have is the
+  // one rounding error that costs us and the one that looks like a lie
+  // (spec/ledger.md §12). The truncation is deliberate: do not "fix" it into
+  // toFixed, which rounds, and which check-site.ts would then disagree with.
+  const UC_PER_CREDIT = 1000000;
+  const usd = (uc, dp = 4) => {
+    if (!Number.isInteger(uc)) return "—";   // uc is always an integer; show no reading
+    const sign = uc < 0 ? "-" : "";
+    const abs = Math.abs(uc);
+    const groups = group(Math.floor(abs / UC_PER_CREDIT));
+    if (dp === 0) return sign + "$" + groups;
+    const frac = String(abs % UC_PER_CREDIT).padStart(6, "0").slice(0, dp);
+    return sign + "$" + groups + "." + frac;
+  };
+  const int = v => group(Math.round(v));
+
+  const set = (sel, value) => {
+    const node = $(sel);
+    if (node && value !== null && value !== undefined) {
+      node.textContent = value;
+      node.classList.remove("pending");
+    }
+  };
+
+  function paint() {
+    set("#v-free", DATA.machinesFree === null ? null : int(DATA.machinesFree));
+    set("#v-met", DATA.collectedUc === null ? null : usd(DATA.collectedUc, 2));
+  }
+  paint();
+
+  // theme: dark unless a stored choice says otherwise
+  const root = document.documentElement;
+  const tt = $("#tt");
+  let stored = null;
+  try { stored = localStorage.getItem("watt-theme"); } catch (e) { stored = null; }
+  function setTheme(t) {
+    root.setAttribute("data-theme", t);
+    tt.setAttribute("aria-label", t === "dark" ? "Switch to the light theme" : "Switch to the dark theme");
+  }
+  setTheme(stored === "light" ? "light" : "dark");
+  tt.addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+    setTheme(next);
+    try { localStorage.setItem("watt-theme", next); } catch (e) {}
+  });
+
+  // nav hairline after 24px
+  const nav = $("#nav");
+  const onScroll = () => nav.classList.toggle("on", window.scrollY > 24);
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  // copy button: a 120ms label swap and nothing else
+  const cp = $("#cp");
+  cp.addEventListener("click", () => {
+    const text = $("#cpsrc").innerText;
+    const done = () => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1200); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done, done); } else { done(); }
+  });
+
+  // one fade-and-rise per element, fired once
+  const rv = Array.prototype.slice.call(document.querySelectorAll(".rv"));
+  if (reduced || !("IntersectionObserver" in window)) {
+    rv.forEach(el => el.classList.add("in"));
+  } else {
+    const io = new IntersectionObserver((entries) => {
+      let i = 0;
+      entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        e.target.style.transitionDelay = (i++ * 40) + "ms";
+        e.target.classList.add("in");
+        io.unobserve(e.target);
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    rv.forEach(el => io.observe(el));
+  }
+})();
+</script>
+</body>
+</html>

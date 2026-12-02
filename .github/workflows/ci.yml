@@ -1,0 +1,200 @@
+# WATT CI.
+#
+# Runs on every push and every pull request, so the API contract is checked on each
+# change rather than on each merge.
+#
+# The steps in `checks` are ordered cheapest-first, so a lint failure reports in seconds
+# rather than after the test suite.
+
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per ref. A push that supersedes an in-flight run cancels it.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Reproducible installs, no interactive prompts, no telemetry chatter.
+  CI: 'true'
+  NPM_CONFIG_FUND: 'false'
+  NPM_CONFIG_AUDIT: 'false'
+
+jobs:
+  checks:
+    name: lint, typecheck and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # PostgreSQL is the engine in every environment, including tests
+    # (spec/ledger.md §5.2). The schema check applies spec/data-model.md to this
+    # server, and the constraint tests try to insert the rows it must refuse.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: watt
+          POSTGRES_PASSWORD: watt
+          POSTGRES_DB: watt_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://watt:watt@localhost:5432/watt_ci
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # Pinned to the version the repository is written for. TypeScript runs directly
+          # on Node's type stripping, which needs 22.18 or later; see tsconfig.json.
+          node-version: '22.19.0'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # The site check reads the rendered page in a real browser, because a figure can be
+      # written by script after load. `playwright` is a pinned devDependency and the
+      # browser is downloaded here. Under CI the check fails, rather than skips, when the
+      # browser is missing (test/harness/environment.ts).
+      - name: Cache the browser
+        id: browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          # The lockfile pins playwright exactly, so the lockfile hash identifies the
+          # browser revision.
+          key: ms-playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Node runs TypeScript directly
+        run: |
+          node --version
+          node -e 'const v=process.versions.node.split(".").map(Number);
+            if (v[0] < 22 || (v[0] === 22 && v[1] < 18)) {
+              console.error("Node 22.18+ is required for type stripping; got " + process.versions.node);
+              process.exit(1);
+            }
+            console.log("type stripping available");'
+
+      # The contract first: nothing downstream is meaningful if spec/openapi.yaml does
+      # not lint.
+      - name: Lint the API contract
+        run: npm run lint:spec
+
+      - name: Money guard
+        run: npm run guard:money -- --all
+
+      # Reports, does not fail: development runs on the placeholder catalog. The job
+      # that refuses a release on it is `release-gate` below.
+      - name: Placeholder catalog check
+        run: npm run guard:placeholder
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Validate the seed catalog
+        run: node scripts/seed-dev.ts --check
+
+      # Applies every sql block in spec/data-model.md to a real server, and requires the
+      # reconciliation queries to plan against the result.
+      - name: Apply the data model to PostgreSQL
+        run: npm run check:schema
+
+      # The contract against itself: the mock server is generated from spec/openapi.yaml
+      # and the conformance suite checks it, which proves that every response schema has
+      # a value that satisfies it and no two error codes use one field name for two
+      # types. The suite is also run against a deliberately broken server.
+      - name: Conformance — the contract against the mock
+        run: node --test "test/harness/conformance.test.ts"
+
+      # The same check through the command-line tool, including the per-area presets.
+      # --require-promises makes an unchecked product promise a failure. The promises
+      # are: a non-integer in a money field is refused rather than rounded, a machine
+      # that never answered is charged nothing, and a failed output is refunded in full.
+      - name: Conformance CLI
+        run: node scripts/conformance.ts --mock --mutations --require-promises
+
+      # Every figure the landing page renders, checked against the seed catalog. A
+      # missing page is a failure: under CI the check exits 1 rather than 2 when it
+      # cannot run.
+      - name: Landing page figures against the catalog
+        run: npm run check:site
+
+      # The whole journey in one run: top up, rent a machine that never answers, meter
+      # across an hour boundary, stop, make an output, fail one, seal the hour, verify a
+      # receipt. Run separately from `npm test` so its stage transcript is readable in
+      # the log.
+      - name: End-to-end journey
+        run: npm run e2e
+
+      - name: Test
+        run: npm test
+
+  release-gate:
+    name: refuse a release on placeholder data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Runs on a version tag and on demand, never on a push to a branch. Any deploy
+    # workflow must depend on this job: the seed catalog's provider costs are
+    # placeholders, and the public books publish margin computed from them.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+          cache: npm
+
+      # `check-site.ts` needs the browser, so this job installs dependencies too.
+      - name: Install
+        run: npm ci
+
+      - name: Cache the browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      # Fails for as long as the catalog carries placeholder provider costs, which stops
+      # a release from shipping on them.
+      - name: Placeholder catalog gate
+        run: node scripts/guard-placeholder.ts --release
+
+      # The page must not present a figure as history when the business has not
+      # happened: metered in the last 24h, machines free now, collected, paid out, kept,
+      # and the meter table's unmarked rows.
+      #
+      # `if: always()` so this reports even when the gate above has already failed. Both
+      # block a release and a reader should see both reasons at once.
+      - name: Landing page claims gate
+        if: always()
+        run: node scripts/check-site.ts --release

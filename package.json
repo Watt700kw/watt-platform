@@ -1,0 +1,50 @@
+{
+  "name": "watt",
+  "version": "0.0.0",
+  "private": true,
+  "description": "WATT \u2014 metered compute. Rent one machine by the second, or pay per output.",
+  "license": "MIT",
+  "type": "module",
+  "imports": {
+    "#harness/*.ts": "./test/harness/*.ts",
+    "#harness/*": "./test/harness/*.ts"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/api/index.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:spec": "redocly lint spec/openapi.yaml",
+    "guard:money": "node scripts/guard-money.ts",
+    "guard:placeholder": "node scripts/guard-placeholder.ts",
+    "guard:release": "node scripts/guard-placeholder.ts --release",
+    "check:schema": "node scripts/check-schema.ts",
+    "check:site": "node scripts/check-site.ts",
+    "conformance": "node scripts/conformance.ts",
+    "db:migration": "node scripts/check-schema.ts --migration",
+    "db:reconcile": "psql \"$DATABASE_URL\" -f scripts/reconcile.sql",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\" \"src/**/*.test.ts\" \"host-agent/**/*.test.ts\"",
+    "e2e": "node --test --test-reporter=spec \"test/e2e/**/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage \"test/**/*.test.ts\" \"src/**/*.test.ts\" \"host-agent/**/*.test.ts\"",
+    "check": "npm run lint:spec && npm run guard:money && npm run lint && npm run typecheck && npm run check:schema && npm test",
+    "seed": "node scripts/seed-dev.ts --apply",
+    "grant": "node scripts/grant-credit.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@redocly/cli": "^2.8.0",
+    "@types/node": "^22.19.0",
+    "@types/pg": "8.23.1",
+    "eslint": "^10.15.0",
+    "playwright": "1.63.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.0"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "pg": "8.23.1"
+  }
+}

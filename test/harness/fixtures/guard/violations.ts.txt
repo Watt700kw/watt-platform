@@ -1,0 +1,19 @@
+// A fixture for scripts/guard-money.ts. Stored as .ts.txt so it is not typechecked,
+// linted or imported — it exists only to be scanned. Every line below is a violation
+// the guard must find, with the rule it must fire.
+const markup = 0.43;                                  // decimal-literal, percent-float
+const rate = 2.1e5;                                   // exponent-literal
+const shown = total.toFixed(2);                       // to-fixed
+const parsed = parseFloat(input);                     // parse-float
+const nearest = Math.round(amount / 3600);            // math-round
+const toward = Math.trunc(amount / 3600);             // math-trunc
+const widened = Number(balanceUc);                    // number-cast-of-amount
+const amount_uc = rateUcPerHour * seconds / 3600;     // float-division-stored
+
+// Underscore-separated literals. Every money constant in this repository is written
+// this way, and `_` is a word character, so the patterns must match these shapes.
+const amountUc = 5_000_000.5;                         // decimal-literal
+const rate_uc_per_hour = 210_000.25;                  // decimal-literal
+const exp_uc = 1_000e3;                               // exponent-literal
+const quote_uc = 500 / 3;                             // float-division-stored
+const fee_uc = 1_000 / 7;                             // float-division-stored

@@ -1,0 +1,31 @@
+# secrets — never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+secrets/
+.secrets
+credentials.json
+*.token
+
+# deps & build
+node_modules/
+dist/
+build/
+out/
+coverage/
+cache/
+artifacts/
+typechain/
+.next/
+
+# local
+*.log
+.DS_Store
+.vscode/
+.idea/
+data/
+*.sqlite
+*.sqlite3
